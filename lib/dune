@@ -1,2 +1,3 @@
 (library
- (name ocamlox))
+  (libraries base)
+  (name ocamlox))
