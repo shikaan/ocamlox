@@ -38,12 +38,10 @@ let multiple =
   "multiple tokens"
   >::: [
          ( "two tokens" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "()")
+           assert_equal ~printer:print (Scanner.scan "()")
              (ok [ LeftParen; RightParen ]) );
          ( "mixed tokens" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "{,}")
+           assert_equal ~printer:print (Scanner.scan "{,}")
              (ok [ LeftBrace; Comma; RightBrace ]) );
          ( "empty string" >:: fun _ ->
            assert_equal ~printer:print (Scanner.scan "") (ok []) );
@@ -53,19 +51,15 @@ let errors =
   "errors"
   >::: [
          ( "unrecognized character" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "@")
+           assert_equal ~printer:print (Scanner.scan "@")
              (Error
-                (Errors.UnexpectedTokenError
-                   { linenr = 1; line = ""; msg = "Unexpected character." }))
+                (Errors.UnexpectedToken { linenr = 1; line = "@"; token = '@' }))
          );
          ( "error stops scanning" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "(@")
+           assert_equal ~printer:print (Scanner.scan "(@")
              (Error
-                (Errors.UnexpectedTokenError
-                   { linenr = 1; line = ""; msg = "Unexpected character." }))
-         );
+                (Errors.UnexpectedToken
+                   { linenr = 1; line = "(@"; token = '@' })) );
        ]
 
 let operators =
@@ -78,7 +72,8 @@ let operators =
          ( "equal" >:: fun _ ->
            assert_equal ~printer:print (Scanner.scan "=") (ok [ Equal ]) );
          ( "equal equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "==") (ok [ EqualEqual ]) );
+           assert_equal ~printer:print (Scanner.scan "==") (ok [ EqualEqual ])
+         );
          ( "less" >:: fun _ ->
            assert_equal ~printer:print (Scanner.scan "<") (ok [ Less ]) );
          ( "less equal" >:: fun _ ->
@@ -86,24 +81,23 @@ let operators =
          ( "greater" >:: fun _ ->
            assert_equal ~printer:print (Scanner.scan ">") (ok [ Greater ]) );
          ( "greater equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ">=") (ok [ GreaterEqual ]) );
+           assert_equal ~printer:print (Scanner.scan ">=") (ok [ GreaterEqual ])
+         );
        ]
 
 let newlines =
   "newlines"
   >::: [
          ( "error on line 2" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\n@")
+           assert_equal ~printer:print (Scanner.scan "\n@")
              (Error
-                (Errors.UnexpectedTokenError
-                   { linenr = 2; line = ""; msg = "Unexpected character." })) );
+                (Errors.UnexpectedToken { linenr = 2; line = "@"; token = '@' }))
+         );
          ( "error on line 3" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\n\n@")
+           assert_equal ~printer:print (Scanner.scan "\n\n@")
              (Error
-                (Errors.UnexpectedTokenError
-                   { linenr = 3; line = ""; msg = "Unexpected character." })) );
+                (Errors.UnexpectedToken { linenr = 3; line = "@"; token = '@' }))
+         );
        ]
 
 let comments =
@@ -123,6 +117,83 @@ let comments =
              (ok [ LeftParen ]) );
        ]
 
+let strings =
+  "strings"
+  >::: [
+         ( "simple string" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"hello\"")
+             (ok [ String "hello" ]) );
+         ( "empty string literal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "\"\"") (ok [ String "" ])
+         );
+         ( "string in context" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "(\"hello\")")
+             (ok [ LeftParen; String "hello"; RightParen ]) );
+         ( "unterminated string" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"hello")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 1; line = "\"hello"; partial = "hello" })) );
+         ( "unterminated empty string" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 1; line = "\""; partial = "" })) );
+         ( "multiline string" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"foo\nbar\"")
+             (ok [ String "foo\nbar" ]) );
+         ( "multiline string updates line number" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"foo\nbar\"\n@")
+             (Error
+                (Errors.UnexpectedToken
+                   { linenr = 3; line = "@"; token = '@' })) );
+         ( "unterminated multiline string reports last line" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"foo\nbar")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 2; line = "bar"; partial = "foo\nbar" })) );
+       ]
+
+let line_reporting =
+  "line reporting"
+  >::: [
+         ( "error includes line content" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "()@")
+             (Error
+                (Errors.UnexpectedToken
+                   { linenr = 1; line = "()@"; token = '@' })) );
+         ( "error includes correct line on second line" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "()\n@")
+             (Error
+                (Errors.UnexpectedToken
+                   { linenr = 2; line = "@"; token = '@' })) );
+         ( "unterminated string includes line content" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"hello")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 1; line = "\"hello"; partial = "hello" })) );
+       ]
+
 let () =
   run_test_tt_main
-    (test_list [ single_char; multiple; operators; errors; newlines; comments ])
+    (test_list
+       [
+         single_char;
+         multiple;
+         operators;
+         errors;
+         newlines;
+         comments;
+         strings;
+         line_reporting;
+       ])

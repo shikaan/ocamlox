@@ -1,5 +1,9 @@
-type t = UnexpectedTokenError of {linenr: int; line: string; msg: string }
+type t = 
+  UnexpectedToken of {linenr: int; line: string; token: char } |
+  UnterminatedString of {linenr: int; line: string; partial: string }
 
 let to_string = function
-  | UnexpectedTokenError { linenr; line; msg } ->
-      Printf.sprintf "Unexpected Token: %s\n %d | %s" msg linenr line
+  | UnexpectedToken { linenr; line; token } ->
+      Printf.sprintf "Unexpected Token: %c\n %d | %s\n" token linenr line
+  | UnterminatedString { linenr; line; partial } ->
+      Printf.sprintf "Unterminated string: %s\n %d | %s\n" partial linenr line

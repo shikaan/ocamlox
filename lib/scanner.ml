@@ -1,12 +1,12 @@
 open Base
 
-type cursor = { src : string; mutable linenr : int; mutable pos : int }
+type cursor = { src : string; mutable line : int; mutable pos : int }
 
 (** Returns true if char is allowed in keywords and identifiers *)
 let is_word_char c = Char.is_alpha c || Char.equal c '_'
 
 let scan src =
-  let cur = { src; linenr = 1; pos = 0 } in
+  let cur = { src; line = 1; pos = 0 } in
 
   let advance' _ = cur.pos <- cur.pos + 1 in
 
@@ -22,6 +22,12 @@ let scan src =
     | None -> None
   in
 
+  let line' nr =
+    match List.nth (String.split_lines src) (nr - 1) with
+    | None -> ""
+    | Some l -> l
+  in
+
   let scan_token' () =
     let match_next'' next =
       match peek' () with
@@ -30,7 +36,7 @@ let scan src =
           true
       | _ -> false
     in
-    let compounds'' next no yes =
+    let twochar_op'' next no yes =
       if match_next'' next then Some yes else Some no
     in
     let rec skip_line'' _ =
@@ -40,6 +46,31 @@ let scan src =
       | _ ->
           advance' ();
           skip_line'' ()
+    in
+    let rec string'' ?buffer () =
+      let buf = Option.value buffer ~default:(Buffer.create 8) in
+      match peek' () with
+      | Some '"' ->
+          advance' ();
+          (* consume closing quotes *)
+          Ok (Some (TokenType.String (Buffer.contents buf)))
+      | Some '\n' ->
+          advance' ();
+          cur.line <- cur.line + 1;
+          Buffer.add_char buf '\n';
+          string'' ~buffer:buf ()
+      | Some c ->
+          advance' ();
+          Buffer.add_char buf c;
+          string'' ~buffer:buf ()
+      | None ->
+          Error
+            (Errors.UnterminatedString
+               {
+                 linenr = cur.line;
+                 line = line' cur.line;
+                 partial = Buffer.contents buf;
+               })
     in
     match read' () with
     | None -> Ok (Some TokenType.EOF)
@@ -53,20 +84,21 @@ let scan src =
     | Some '+' -> Ok (Some TokenType.Plus)
     | Some ';' -> Ok (Some TokenType.Semicolon)
     | Some '*' -> Ok (Some TokenType.Star)
-    | Some '!' -> Ok (compounds'' '=' TokenType.Bang TokenType.BangEqual)
-    | Some '=' -> Ok (compounds'' '=' TokenType.Equal TokenType.EqualEqual)
-    | Some '<' -> Ok (compounds'' '=' TokenType.Less TokenType.LessEqual)
-    | Some '>' -> Ok (compounds'' '=' TokenType.Greater TokenType.GreaterEqual)
+    | Some '!' -> Ok (twochar_op'' '=' TokenType.Bang TokenType.BangEqual)
+    | Some '=' -> Ok (twochar_op'' '=' TokenType.Equal TokenType.EqualEqual)
+    | Some '<' -> Ok (twochar_op'' '=' TokenType.Less TokenType.LessEqual)
+    | Some '>' -> Ok (twochar_op'' '=' TokenType.Greater TokenType.GreaterEqual)
     | Some '/' ->
         Ok (if match_next'' '/' then skip_line'' () else Some TokenType.Slash)
     | Some ' ' | Some '\r' | Some '\t' -> Ok None
     | Some '\n' ->
-        cur.linenr <- cur.linenr + 1;
+        cur.line <- cur.line + 1;
         Ok None
-    | Some _ ->
+    | Some '"' -> string'' ()
+    | Some c ->
         Error
-          (Errors.UnexpectedTokenError
-             { linenr = cur.linenr; line = ""; msg = "Unexpected character." })
+          (Errors.UnexpectedToken
+             { linenr = cur.line; line = line' cur.line; token = c })
   in
 
   let rec scan' tokens =
