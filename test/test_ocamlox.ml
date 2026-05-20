@@ -57,15 +57,36 @@ let errors =
              (Scanner.scan "@")
              (Error
                 (Errors.UnexpectedTokenError
-                   { linenr = 1; line = ""; msg = "unrecognized character" }))
+                   { linenr = 1; line = ""; msg = "Unexpected character." }))
          );
          ( "error stops scanning" >:: fun _ ->
            assert_equal ~printer:print
              (Scanner.scan "(@")
              (Error
                 (Errors.UnexpectedTokenError
-                   { linenr = 1; line = ""; msg = "unrecognized character" }))
+                   { linenr = 1; line = ""; msg = "Unexpected character." }))
          );
        ]
 
-let () = run_test_tt_main (test_list [ single_char; multiple; errors ])
+let operators =
+  "operators"
+  >::: [
+         ( "bang" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "!") (ok [ Bang ]) );
+         ( "bang equal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "!=") (ok [ BangEqual ]) );
+         ( "equal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "=") (ok [ Equal ]) );
+         ( "equal equal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "==") (ok [ EqualEqual ]) );
+         ( "less" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "<") (ok [ Less ]) );
+         ( "less equal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "<=") (ok [ LessEqual ]) );
+         ( "greater" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan ">") (ok [ Greater ]) );
+         ( "greater equal" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan ">=") (ok [ GreaterEqual ]) );
+       ]
+
+let () = run_test_tt_main (test_list [ single_char; multiple; operators; errors ])
