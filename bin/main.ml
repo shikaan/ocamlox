@@ -1,8 +1,19 @@
 open Base
+open Ocamlox
 
 let run source =
-  Stdio.printf "~> %s\n" source
-
+  let tokens = Scanner.scan source in
+  let line =
+    match tokens with
+    | Error e -> "Error: " ^ Errors.to_string e
+    | Ok tok ->
+        "~> "
+        ^ List.fold_left tok ~init:"[" ~f:(fun acc i ->
+            acc ^ TokenType.to_string i ^ ", ")
+        ^ "]"
+  in
+  Stdio.printf "%s\n" line
+  
 let err ?status fmt =
   let status = Option.value status ~default:1 in
   Printf.ksprintf
