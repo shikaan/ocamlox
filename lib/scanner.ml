@@ -2,6 +2,9 @@ open Base
 
 type cursor = { src : string; mutable linenr : int; mutable pos : int }
 
+(** Returns true if char is allowed in keywords and identifiers *)
+let is_word_char c = Char.is_alpha c || Char.equal c '_'
+
 let scan src =
   let cur = { src; linenr = 1; pos = 0 } in
 
@@ -19,12 +22,24 @@ let scan src =
     | None -> None
   in
 
-
   let scan_token' () =
-    let compound'' next first couple =
+    let match_next'' next =
       match peek' () with
-      | Some c when Char.equal c next -> advance' (); Some couple
-      | _ -> Some first
+      | Some c when Char.equal c next ->
+          advance' ();
+          true
+      | _ -> false
+    in
+    let compounds'' next no yes =
+      if match_next'' next then Some yes else Some no
+    in
+    let rec skip_line'' _ =
+      match peek' () with
+      | Some '\n' -> None
+      | None -> None
+      | _ ->
+          advance' ();
+          skip_line'' ()
     in
     match read' () with
     | None -> Ok (Some TokenType.EOF)
@@ -38,10 +53,16 @@ let scan src =
     | Some '+' -> Ok (Some TokenType.Plus)
     | Some ';' -> Ok (Some TokenType.Semicolon)
     | Some '*' -> Ok (Some TokenType.Star)
-    | Some '!' -> Ok (compound'' '=' TokenType.Bang TokenType.BangEqual)
-    | Some '=' -> Ok (compound'' '=' TokenType.Equal TokenType.EqualEqual)
-    | Some '<' -> Ok (compound'' '=' TokenType.Less TokenType.LessEqual)
-    | Some '>' -> Ok (compound'' '=' TokenType.Greater TokenType.GreaterEqual)
+    | Some '!' -> Ok (compounds'' '=' TokenType.Bang TokenType.BangEqual)
+    | Some '=' -> Ok (compounds'' '=' TokenType.Equal TokenType.EqualEqual)
+    | Some '<' -> Ok (compounds'' '=' TokenType.Less TokenType.LessEqual)
+    | Some '>' -> Ok (compounds'' '=' TokenType.Greater TokenType.GreaterEqual)
+    | Some '/' ->
+        Ok (if match_next'' '/' then skip_line'' () else Some TokenType.Slash)
+    | Some ' ' | Some '\r' | Some '\t' -> Ok None
+    | Some '\n' ->
+        cur.linenr <- cur.linenr + 1;
+        Ok None
     | Some _ ->
         Error
           (Errors.UnexpectedTokenError

@@ -89,4 +89,40 @@ let operators =
            assert_equal ~printer:print (Scanner.scan ">=") (ok [ GreaterEqual ]) );
        ]
 
-let () = run_test_tt_main (test_list [ single_char; multiple; operators; errors ])
+let newlines =
+  "newlines"
+  >::: [
+         ( "error on line 2" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\n@")
+             (Error
+                (Errors.UnexpectedTokenError
+                   { linenr = 2; line = ""; msg = "Unexpected character." })) );
+         ( "error on line 3" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\n\n@")
+             (Error
+                (Errors.UnexpectedTokenError
+                   { linenr = 3; line = ""; msg = "Unexpected character." })) );
+       ]
+
+let comments =
+  "comments"
+  >::: [
+         ( "slash" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "/") (ok [ Slash ]) );
+         ( "comment is ignored" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "//") (ok []) );
+         ( "comment with text is ignored" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "// this is a comment")
+             (ok []) );
+         ( "comment does not consume next line" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "// comment\n(")
+             (ok [ LeftParen ]) );
+       ]
+
+let () =
+  run_test_tt_main
+    (test_list [ single_char; multiple; operators; errors; newlines; comments ])
