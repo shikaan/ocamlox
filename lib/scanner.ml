@@ -49,18 +49,15 @@ let scan src =
     in
     let rec string'' ?buffer () =
       let buf = Option.value buffer ~default:(Buffer.create 8) in
-      match peek' () with
+      match read' () with
       | Some '"' ->
-          advance' ();
           (* consume closing quotes *)
           Ok (Some (TokenType.String (Buffer.contents buf)))
       | Some '\n' ->
-          advance' ();
           cur.line <- cur.line + 1;
           Buffer.add_char buf '\n';
           string'' ~buffer:buf ()
       | Some c ->
-          advance' ();
           Buffer.add_char buf c;
           string'' ~buffer:buf ()
       | None ->
@@ -72,6 +69,27 @@ let scan src =
                  partial = Buffer.contents buf;
                })
     in
+
+    let rec number'' ?buffer last_char =
+      let buf = Option.value buffer ~default:(Buffer.create 8) in
+      Buffer.add_char buf last_char;
+      match peek' () with
+      | Some c when Char.(is_digit c || equal '.' c) ->
+          advance' ();
+          number'' ~buffer:buf c
+      | Some _ | None -> (
+          match Float.of_string_opt (Buffer.contents buf) with
+          | Some n -> Ok (Some (TokenType.Number n))
+          | None ->
+              Error
+                (Errors.InvalidNumber
+                   {
+                     linenr = cur.line;
+                     line = line' cur.line;
+                     partial = Buffer.contents buf;
+                   }))
+    in
+
     match read' () with
     | None -> Ok (Some TokenType.EOF)
     | Some '(' -> Ok (Some TokenType.LeftParen)
@@ -95,6 +113,7 @@ let scan src =
         cur.line <- cur.line + 1;
         Ok None
     | Some '"' -> string'' ()
+    | Some c when (Char.is_digit c) -> number'' c
     | Some c ->
         Error
           (Errors.UnexpectedToken

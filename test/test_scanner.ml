@@ -143,6 +143,24 @@ let strings =
              (Error
                 (Errors.UnterminatedString
                    { linenr = 1; line = "\""; partial = "" })) );
+         ( "unterminated string with spaces" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\"hello world")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 1; line = "\"hello world"; partial = "hello world" })) );
+         ( "unterminated string in context includes full line" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "(\"hello")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 1; line = "(\"hello"; partial = "hello" })) );
+         ( "unterminated string on second line" >:: fun _ ->
+           assert_equal ~printer:print
+             (Scanner.scan "\n\"hello")
+             (Error
+                (Errors.UnterminatedString
+                   { linenr = 2; line = "\"hello"; partial = "hello" })) );
          ( "multiline string" >:: fun _ ->
            assert_equal ~printer:print
              (Scanner.scan "\"foo\nbar\"")
@@ -184,6 +202,65 @@ let line_reporting =
                    { linenr = 1; line = "\"hello"; partial = "hello" })) );
        ]
 
+let numbers =
+  "numbers"
+  >::: [
+         ( "integer" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "123")
+             (ok [ Number 123.0 ]) );
+         ( "float" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "3.14")
+             (ok [ Number 3.14 ]) );
+         ( "negative integer" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "-1")
+             (ok [ Minus; Number 1.0 ]) );
+         ( "negative float" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "-1.5")
+             (ok [ Minus; Number 1.5 ]) );
+         ( "positive integer" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "+42")
+             (ok [ Plus; Number 42.0 ]) );
+         ( "positive float" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "+2.5")
+             (ok [ Plus; Number 2.5 ]) );
+         ( "invalid number" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "1.2.3")
+             (Error
+                (Errors.InvalidNumber
+                   { linenr = 1; line = "1.2.3"; partial = "1.2.3" })) );
+         ( "double dot" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "1..2")
+             (Error
+                (Errors.InvalidNumber
+                   { linenr = 1; line = "1..2"; partial = "1..2" })) );
+         ( "many dots" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "1.2.3.4")
+             (Error
+                (Errors.InvalidNumber
+                   { linenr = 1; line = "1.2.3.4"; partial = "1.2.3.4" })) );
+         ( "invalid number on second line" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "\n1.2.3")
+             (Error
+                (Errors.InvalidNumber
+                   { linenr = 2; line = "1.2.3"; partial = "1.2.3" })) );
+         ( "invalid number in context includes full line" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "(1.2.3)")
+             (Error
+                (Errors.InvalidNumber
+                   { linenr = 1; line = "(1.2.3)"; partial = "1.2.3" })) );
+         ( "leading dot is a dot token not a number" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan ".123")
+             (ok [ Dot; Number 123.0 ]) );
+         ( "trailing dot" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "123.")
+             (ok [ Number 123.0 ]) );
+         ( "number followed by letters" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "123dasd")
+             (Error
+                (Errors.UnexpectedToken
+                   { linenr = 1; line = "123dasd"; token = 'd' })) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -196,4 +273,5 @@ let () =
          comments;
          strings;
          line_reporting;
+         numbers;
        ])
