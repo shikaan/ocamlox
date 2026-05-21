@@ -2,8 +2,9 @@ open Base
 
 type cursor = { src : string; mutable line : int; mutable pos : int }
 
-(** Returns true if char is allowed in keywords and identifiers *)
-let is_word_char c = Char.is_alpha c || Char.equal c '_'
+let is_word_start_char c = Char.(is_alpha c || equal '_' c)
+let is_word_char c = is_word_start_char c || Char.is_digit c
+let is_digit_char c = Char.(is_digit c || equal '.' c)
 
 let scan src =
   let cur = { src; line = 1; pos = 0 } in
@@ -51,7 +52,6 @@ let scan src =
       let buf = Option.value buffer ~default:(Buffer.create 8) in
       match read' () with
       | Some '"' ->
-          (* consume closing quotes *)
           Ok (Some (TokenType.String (Buffer.contents buf)))
       | Some '\n' ->
           cur.line <- cur.line + 1;
@@ -74,12 +74,18 @@ let scan src =
       let buf = Option.value buffer ~default:(Buffer.create 8) in
       Buffer.add_char buf last_char;
       match peek' () with
-      | Some c when Char.(is_digit c || equal '.' c) ->
+      | Some c when is_digit_char c ->
           advance' ();
           number'' ~buffer:buf c
       | Some _ | None -> (
           match Float.of_string_opt (Buffer.contents buf) with
-          | Some n -> Ok (Some (TokenType.Number n))
+          | Some n -> (
+              match peek' () with
+              | Some c when is_word_char c ->
+                  Error
+                    (Errors.UnexpectedToken
+                       { linenr = cur.line; line = line' cur.line; token = c })
+              | _ -> Ok (Some (TokenType.Number n)))
           | None ->
               Error
                 (Errors.InvalidNumber
@@ -88,6 +94,16 @@ let scan src =
                      line = line' cur.line;
                      partial = Buffer.contents buf;
                    }))
+    in
+
+    let rec word'' ?buffer last_char =
+      let buf = Option.value buffer ~default:(Buffer.create 8) in
+      Buffer.add_char buf last_char;
+      match peek' () with
+      | Some c when is_word_char c ->
+          advance' ();
+          word'' ~buffer:buf c
+      | Some _ | None -> Buffer.contents buf
     in
 
     match read' () with
@@ -114,6 +130,26 @@ let scan src =
         Ok None
     | Some '"' -> string'' ()
     | Some c when (Char.is_digit c) -> number'' c
+    | Some c when (is_word_start_char c) ->
+        (match word'' c with
+        | "and" -> Ok (Some TokenType.And)
+        | "class" -> Ok (Some TokenType.Class)
+        | "else" -> Ok (Some TokenType.Else)
+        | "false" -> Ok (Some TokenType.False)
+        | "for" -> Ok (Some TokenType.For)
+        | "fn" -> Ok (Some TokenType.Fun)
+        | "if" -> Ok (Some TokenType.If)
+        | "nil" -> Ok (Some TokenType.Nil)
+        | "or" -> Ok (Some TokenType.Or)
+        | "print" -> Ok (Some TokenType.Print)
+        | "return" -> Ok (Some TokenType.Return)
+        | "super" -> Ok (Some TokenType.Super)
+        | "this" -> Ok (Some TokenType.This)
+        | "true" -> Ok (Some TokenType.True)
+        | "var" -> Ok (Some TokenType.Var)
+        | "while" -> Ok (Some TokenType.While)
+        | s -> Ok (Some (TokenType.Identifier s))
+        )
     | Some c ->
         Error
           (Errors.UnexpectedToken

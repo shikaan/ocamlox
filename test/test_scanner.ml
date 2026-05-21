@@ -261,6 +261,52 @@ let numbers =
                    { linenr = 1; line = "123dasd"; token = 'd' })) );
        ]
 
+let keywords =
+  "keywords"
+  >::: [
+         ( "and" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "and") (ok [ And ]) );
+         ( "class" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "class") (ok [ Class ]) );
+         ( "else" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "else") (ok [ Else ]) );
+         ( "false" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "false") (ok [ False ]) );
+         ( "for" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "for") (ok [ For ]) );
+         ( "fn" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "fn") (ok [ Fun ]) );
+         ( "if" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "if") (ok [ If ]) );
+         ( "nil" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "nil") (ok [ Nil ]) );
+         ( "or" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "or") (ok [ Or ]) );
+         ( "print" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "print") (ok [ Print ]) );
+         ( "return" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "return") (ok [ Return ]) );
+         ( "super" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "super") (ok [ Super ]) );
+         ( "this" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "this") (ok [ This ]) );
+         ( "true" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "true") (ok [ True ]) );
+         ( "var" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "var") (ok [ Var ]) );
+         ( "while" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "while") (ok [ While ]) );
+         ( "identifier" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "foo")
+             (ok [ Identifier "foo" ]) );
+         ( "identifier with underscore" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "foo_bar")
+             (ok [ Identifier "foo_bar" ]) );
+         ( "keyword prefix is identifier" >:: fun _ ->
+           assert_equal ~printer:print (Scanner.scan "andmore")
+             (ok [ Identifier "andmore" ]) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -274,4 +320,5 @@ let () =
          strings;
          line_reporting;
          numbers;
+         keywords;
        ])
