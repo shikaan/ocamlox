@@ -5,7 +5,7 @@ let run source =
   let tokens = Scanner.scan source in
   let line =
     match tokens with
-    | Error e -> "Error: " ^ Errors.to_string e
+    | Error e -> "Error: " ^ Errors.to_string e source
     | Ok tok ->
         "~> "
         ^ List.fold_left tok ~init:"[" ~f:(fun acc i ->
@@ -13,7 +13,7 @@ let run source =
         ^ "]"
   in
   Stdio.printf "%s\n" line
-  
+
 let err ?status fmt =
   let status = Option.value status ~default:1 in
   Printf.ksprintf

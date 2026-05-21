@@ -1,310 +1,185 @@
 open OUnit2
 open Ocamlox
+open TokenType
 
-let print l =
-  match l with
-  | Ok l ->
-      List.fold_left (fun a i -> a ^ TokenType.to_string i ^ ", ") "[" l ^ "]"
-  | Error e -> Errors.to_string e
-
-let ok toks = Ok (toks @ [ TokenType.EOF ])
+let assert_scan (src : string) expected =
+  let print l =
+    match l with
+    | Ok l ->
+        List.fold_left (fun a i -> a ^ TokenType.to_string i ^ ", ") "[" l ^ "]"
+    | Error e -> Errors.to_string e src
+  in
+  assert_equal ~printer:print expected (Scanner.scan src)
 
 let single_char =
   "single character"
   >::: [
-         ( "left paren" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "(") (ok [ LeftParen ]) );
-         ( "right paren" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ")") (ok [ RightParen ]) );
-         ( "left brace" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "{") (ok [ LeftBrace ]) );
-         ( "right brace" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "}") (ok [ RightBrace ]) );
-         ( "comma" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ",") (ok [ Comma ]) );
-         ( "dot" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ".") (ok [ Dot ]) );
-         ( "minus" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "-") (ok [ Minus ]) );
-         ( "plus" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "+") (ok [ Plus ]) );
-         ( "semicolon" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ";") (ok [ Semicolon ]) );
-         ( "star" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "*") (ok [ Star ]) );
+         ("left paren" >:: fun _ -> assert_scan "(" (Ok [ LeftParen; EOF ]));
+         ("right paren" >:: fun _ -> assert_scan ")" (Ok [ RightParen; EOF ]));
+         ("left brace" >:: fun _ -> assert_scan "{" (Ok [ LeftBrace; EOF ]));
+         ("right brace" >:: fun _ -> assert_scan "}" (Ok [ RightBrace; EOF ]));
+         ("comma" >:: fun _ -> assert_scan "," (Ok [ Comma; EOF ]));
+         ("dot" >:: fun _ -> assert_scan "." (Ok [ Dot; EOF ]));
+         ("minus" >:: fun _ -> assert_scan "-" (Ok [ Minus; EOF ]));
+         ("plus" >:: fun _ -> assert_scan "+" (Ok [ Plus; EOF ]));
+         ("semicolon" >:: fun _ -> assert_scan ";" (Ok [ Semicolon; EOF ]));
+         ("star" >:: fun _ -> assert_scan "*" (Ok [ Star; EOF ]));
        ]
 
 let multiple =
   "multiple tokens"
   >::: [
-         ( "two tokens" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "()")
-             (ok [ LeftParen; RightParen ]) );
-         ( "mixed tokens" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "{,}")
-             (ok [ LeftBrace; Comma; RightBrace ]) );
-         ( "empty string" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "") (ok []) );
+         ("two tokens" >:: fun _ -> assert_scan "()" (Ok [ LeftParen; RightParen; EOF ]));
+         ("mixed tokens" >:: fun _ -> assert_scan "{,}" (Ok [ LeftBrace; Comma; RightBrace; EOF ]));
+         ("empty string" >:: fun _ -> assert_scan "" (Ok [ EOF ]));
        ]
 
 let errors =
   "errors"
   >::: [
          ( "unrecognized character" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "@")
-             (Error
-                (Errors.UnexpectedToken { linenr = 1; line = "@"; token = '@' }))
+           assert_scan "@"
+             (Error (Errors.UnexpectedToken { line = 1; token = '@' }))
          );
          ( "error stops scanning" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "(@")
-             (Error
-                (Errors.UnexpectedToken
-                   { linenr = 1; line = "(@"; token = '@' })) );
+           assert_scan "(@"
+             (Error (Errors.UnexpectedToken { line = 1; token = '@' }))
+         );
        ]
 
 let operators =
   "operators"
   >::: [
-         ( "bang" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "!") (ok [ Bang ]) );
-         ( "bang equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "!=") (ok [ BangEqual ]) );
-         ( "equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "=") (ok [ Equal ]) );
-         ( "equal equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "==") (ok [ EqualEqual ])
-         );
-         ( "less" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "<") (ok [ Less ]) );
-         ( "less equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "<=") (ok [ LessEqual ]) );
-         ( "greater" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ">") (ok [ Greater ]) );
-         ( "greater equal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ">=") (ok [ GreaterEqual ])
-         );
+         ("bang" >:: fun _ -> assert_scan "!" (Ok [ Bang; EOF ]));
+         ("bang equal" >:: fun _ -> assert_scan "!=" (Ok [ BangEqual; EOF ]));
+         ("equal" >:: fun _ -> assert_scan "=" (Ok [ Equal; EOF ]));
+         ("equal equal" >:: fun _ -> assert_scan "==" (Ok [ EqualEqual; EOF ]));
+         ("less" >:: fun _ -> assert_scan "<" (Ok [ Less; EOF ]));
+         ("less equal" >:: fun _ -> assert_scan "<=" (Ok [ LessEqual; EOF ]));
+         ("greater" >:: fun _ -> assert_scan ">" (Ok [ Greater; EOF ]));
+         ("greater equal" >:: fun _ -> assert_scan ">=" (Ok [ GreaterEqual; EOF ]));
        ]
 
 let newlines =
   "newlines"
   >::: [
          ( "error on line 2" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "\n@")
-             (Error
-                (Errors.UnexpectedToken { linenr = 2; line = "@"; token = '@' }))
+           assert_scan "\n@"
+             (Error (Errors.UnexpectedToken { line = 2; token = '@' }))
          );
          ( "error on line 3" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "\n\n@")
-             (Error
-                (Errors.UnexpectedToken { linenr = 3; line = "@"; token = '@' }))
+           assert_scan "\n\n@"
+             (Error (Errors.UnexpectedToken { line = 3; token = '@' }))
          );
        ]
 
 let comments =
   "comments"
   >::: [
-         ( "slash" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "/") (ok [ Slash ]) );
-         ( "comment is ignored" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "//") (ok []) );
-         ( "comment with text is ignored" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "// this is a comment")
-             (ok []) );
+         ("slash" >:: fun _ -> assert_scan "/" (Ok [ Slash; EOF ]));
+         ("comment is ignored" >:: fun _ -> assert_scan "//" (Ok [ EOF ]));
+         ("comment with text is ignored" >:: fun _ -> assert_scan "// this is a comment" (Ok [ EOF ]));
          ( "comment does not consume next line" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "// comment\n(")
-             (ok [ LeftParen ]) );
+           assert_scan "// comment\n(" (Ok [ LeftParen; EOF ])
+         );
        ]
 
 let strings =
   "strings"
   >::: [
-         ( "simple string" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"hello\"")
-             (ok [ String "hello" ]) );
-         ( "empty string literal" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "\"\"") (ok [ String "" ])
-         );
+         ("simple string" >:: fun _ -> assert_scan "\"hello\"" (Ok [ String "hello"; EOF ]));
+         ("empty string literal" >:: fun _ -> assert_scan "\"\"" (Ok [ String ""; EOF ]));
          ( "string in context" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "(\"hello\")")
-             (ok [ LeftParen; String "hello"; RightParen ]) );
+           assert_scan "(\"hello\")" (Ok [ LeftParen; String "hello"; RightParen; EOF ])
+         );
          ( "unterminated string" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"hello")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 1; line = "\"hello"; partial = "hello" })) );
+           assert_scan "\"hello"
+             (Error (Errors.UnterminatedString { line = 1; partial = "hello" }))
+         );
          ( "unterminated empty string" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 1; line = "\""; partial = "" })) );
+           assert_scan "\""
+             (Error (Errors.UnterminatedString { line = 1; partial = "" }))
+         );
          ( "unterminated string with spaces" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"hello world")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 1; line = "\"hello world"; partial = "hello world" })) );
-         ( "unterminated string in context includes full line" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "(\"hello")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 1; line = "(\"hello"; partial = "hello" })) );
+           assert_scan "\"hello world"
+             (Error (Errors.UnterminatedString { line = 1; partial = "hello world" }))
+         );
          ( "unterminated string on second line" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\n\"hello")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 2; line = "\"hello"; partial = "hello" })) );
-         ( "multiline string" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"foo\nbar\"")
-             (ok [ String "foo\nbar" ]) );
+           assert_scan "\n\"hello"
+             (Error (Errors.UnterminatedString { line = 2; partial = "hello" }))
+         );
+         ("multiline string" >:: fun _ -> assert_scan "\"foo\nbar\"" (Ok [ String "foo\nbar"; EOF ]));
          ( "multiline string updates line number" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"foo\nbar\"\n@")
-             (Error
-                (Errors.UnexpectedToken
-                   { linenr = 3; line = "@"; token = '@' })) );
+           assert_scan "\"foo\nbar\"\n@"
+             (Error (Errors.UnexpectedToken { line = 3; token = '@' }))
+         );
          ( "unterminated multiline string reports last line" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"foo\nbar")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 2; line = "bar"; partial = "foo\nbar" })) );
-       ]
-
-let line_reporting =
-  "line reporting"
-  >::: [
-         ( "error includes line content" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "()@")
-             (Error
-                (Errors.UnexpectedToken
-                   { linenr = 1; line = "()@"; token = '@' })) );
-         ( "error includes correct line on second line" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "()\n@")
-             (Error
-                (Errors.UnexpectedToken
-                   { linenr = 2; line = "@"; token = '@' })) );
-         ( "unterminated string includes line content" >:: fun _ ->
-           assert_equal ~printer:print
-             (Scanner.scan "\"hello")
-             (Error
-                (Errors.UnterminatedString
-                   { linenr = 1; line = "\"hello"; partial = "hello" })) );
+           assert_scan "\"foo\nbar"
+             (Error (Errors.UnterminatedString { line = 2; partial = "foo\nbar" }))
+         );
        ]
 
 let numbers =
   "numbers"
   >::: [
-         ( "integer" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "123")
-             (ok [ Number 123.0 ]) );
-         ( "float" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "3.14")
-             (ok [ Number 3.14 ]) );
-         ( "negative integer" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "-1")
-             (ok [ Minus; Number 1.0 ]) );
-         ( "negative float" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "-1.5")
-             (ok [ Minus; Number 1.5 ]) );
-         ( "positive integer" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "+42")
-             (ok [ Plus; Number 42.0 ]) );
-         ( "positive float" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "+2.5")
-             (ok [ Plus; Number 2.5 ]) );
+         ("integer" >:: fun _ -> assert_scan "123" (Ok [ Number 123.0; EOF ]));
+         ("float" >:: fun _ -> assert_scan "3.14" (Ok [ Number 3.14; EOF ]));
+         ("negative integer" >:: fun _ -> assert_scan "-1" (Ok [ Minus; Number 1.0; EOF ]));
+         ("negative float" >:: fun _ -> assert_scan "-1.5" (Ok [ Minus; Number 1.5; EOF ]));
+         ("positive integer" >:: fun _ -> assert_scan "+42" (Ok [ Plus; Number 42.0; EOF ]));
+         ("positive float" >:: fun _ -> assert_scan "+2.5" (Ok [ Plus; Number 2.5; EOF ]));
          ( "invalid number" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "1.2.3")
-             (Error
-                (Errors.InvalidNumber
-                   { linenr = 1; line = "1.2.3"; partial = "1.2.3" })) );
+           assert_scan "1.2.3"
+             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3" }))
+         );
          ( "double dot" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "1..2")
-             (Error
-                (Errors.InvalidNumber
-                   { linenr = 1; line = "1..2"; partial = "1..2" })) );
+           assert_scan "1..2"
+             (Error (Errors.InvalidNumber { line = 1; partial = "1..2" }))
+         );
          ( "many dots" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "1.2.3.4")
-             (Error
-                (Errors.InvalidNumber
-                   { linenr = 1; line = "1.2.3.4"; partial = "1.2.3.4" })) );
+           assert_scan "1.2.3.4"
+             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3.4" }))
+         );
          ( "invalid number on second line" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "\n1.2.3")
-             (Error
-                (Errors.InvalidNumber
-                   { linenr = 2; line = "1.2.3"; partial = "1.2.3" })) );
-         ( "invalid number in context includes full line" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "(1.2.3)")
-             (Error
-                (Errors.InvalidNumber
-                   { linenr = 1; line = "(1.2.3)"; partial = "1.2.3" })) );
+           assert_scan "\n1.2.3"
+             (Error (Errors.InvalidNumber { line = 2; partial = "1.2.3" }))
+         );
          ( "leading dot is a dot token not a number" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan ".123")
-             (ok [ Dot; Number 123.0 ]) );
-         ( "trailing dot" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "123.")
-             (ok [ Number 123.0 ]) );
+           assert_scan ".123" (Ok [ Dot; Number 123.0; EOF ])
+         );
+         ("trailing dot" >:: fun _ -> assert_scan "123." (Ok [ Number 123.0; EOF ]));
          ( "number followed by letters" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "123dasd")
-             (Error
-                (Errors.UnexpectedToken
-                   { linenr = 1; line = "123dasd"; token = 'd' })) );
+           assert_scan "123dasd"
+             (Error (Errors.UnexpectedToken { line = 1; token = 'd' }))
+         );
        ]
 
 let keywords =
   "keywords"
   >::: [
-         ( "and" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "and") (ok [ And ]) );
-         ( "class" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "class") (ok [ Class ]) );
-         ( "else" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "else") (ok [ Else ]) );
-         ( "false" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "false") (ok [ False ]) );
-         ( "for" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "for") (ok [ For ]) );
-         ( "fn" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "fn") (ok [ Fun ]) );
-         ( "if" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "if") (ok [ If ]) );
-         ( "nil" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "nil") (ok [ Nil ]) );
-         ( "or" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "or") (ok [ Or ]) );
-         ( "print" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "print") (ok [ Print ]) );
-         ( "return" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "return") (ok [ Return ]) );
-         ( "super" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "super") (ok [ Super ]) );
-         ( "this" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "this") (ok [ This ]) );
-         ( "true" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "true") (ok [ True ]) );
-         ( "var" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "var") (ok [ Var ]) );
-         ( "while" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "while") (ok [ While ]) );
-         ( "identifier" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "foo")
-             (ok [ Identifier "foo" ]) );
+         ("and" >:: fun _ -> assert_scan "and" (Ok [ And; EOF ]));
+         ("class" >:: fun _ -> assert_scan "class" (Ok [ Class; EOF ]));
+         ("else" >:: fun _ -> assert_scan "else" (Ok [ Else; EOF ]));
+         ("false" >:: fun _ -> assert_scan "false" (Ok [ False; EOF ]));
+         ("for" >:: fun _ -> assert_scan "for" (Ok [ For; EOF ]));
+         ("fn" >:: fun _ -> assert_scan "fn" (Ok [ Fun; EOF ]));
+         ("if" >:: fun _ -> assert_scan "if" (Ok [ If; EOF ]));
+         ("nil" >:: fun _ -> assert_scan "nil" (Ok [ Nil; EOF ]));
+         ("or" >:: fun _ -> assert_scan "or" (Ok [ Or; EOF ]));
+         ("print" >:: fun _ -> assert_scan "print" (Ok [ Print; EOF ]));
+         ("return" >:: fun _ -> assert_scan "return" (Ok [ Return; EOF ]));
+         ("super" >:: fun _ -> assert_scan "super" (Ok [ Super; EOF ]));
+         ("this" >:: fun _ -> assert_scan "this" (Ok [ This; EOF ]));
+         ("true" >:: fun _ -> assert_scan "true" (Ok [ True; EOF ]));
+         ("var" >:: fun _ -> assert_scan "var" (Ok [ Var; EOF ]));
+         ("while" >:: fun _ -> assert_scan "while" (Ok [ While; EOF ]));
+         ("identifier" >:: fun _ -> assert_scan "foo" (Ok [ Identifier "foo"; EOF ]));
          ( "identifier with underscore" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "foo_bar")
-             (ok [ Identifier "foo_bar" ]) );
+           assert_scan "foo_bar" (Ok [ Identifier "foo_bar"; EOF ])
+         );
          ( "keyword prefix is identifier" >:: fun _ ->
-           assert_equal ~printer:print (Scanner.scan "andmore")
-             (ok [ Identifier "andmore" ]) );
+           assert_scan "andmore" (Ok [ Identifier "andmore"; EOF ])
+         );
        ]
 
 let () =
@@ -318,7 +193,6 @@ let () =
          newlines;
          comments;
          strings;
-         line_reporting;
          numbers;
          keywords;
        ])
