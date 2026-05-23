@@ -9,7 +9,9 @@ let literals =
   "literals"
   >::: [
          ( "string" >:: fun _ ->
-           assert_to_string (Literal { value = Literal.String "hello" }) "\"hello\"" );
+           assert_to_string
+             (Literal { value = Literal.String "hello" })
+             "\"hello\"" );
          ( "number integer" >:: fun _ ->
            assert_to_string (Literal { value = Literal.Number 42.0 }) "42." );
          ( "number float" >:: fun _ ->
@@ -27,11 +29,19 @@ let unary =
   >::: [
          ( "minus" >:: fun _ ->
            assert_to_string
-             (Unary { operator = UnaryOperator.Minus; right = Literal { value = Literal.Number 1.0 } })
+             (Unary
+                {
+                  operator = UnaryOperator.Minus;
+                  right = Literal { value = Literal.Number 1.0 };
+                })
              "(- 1.)" );
          ( "bang" >:: fun _ ->
            assert_to_string
-             (Unary { operator = UnaryOperator.Bang; right = Literal { value = Literal.True } })
+             (Unary
+                {
+                  operator = UnaryOperator.Bang;
+                  right = Literal { value = Literal.True };
+                })
              "(! true)" );
        ]
 
@@ -78,18 +88,13 @@ let grouping =
   >::: [
          ( "simple" >:: fun _ ->
            assert_to_string
-             (Grouping { expression = Literal { value = Literal.Number 1.0 } })
+             (Grouping { expr = Literal { value = Literal.Number 1.0 } })
              "(1.)" );
          ( "nested" >:: fun _ ->
            assert_to_string
              (Grouping
-                {
-                  expression =
-                    Grouping { expression = Literal { value = Literal.Nil } };
-                })
+                { expr = Grouping { expr = Literal { value = Literal.Nil } } })
              "((nil))" );
        ]
 
-let () =
-  run_test_tt_main
-    (test_list [ literals; unary; binary; grouping ])
+let () = run_test_tt_main (test_list [ literals; unary; binary; grouping ])

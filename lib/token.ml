@@ -39,6 +39,8 @@ type t =
   | While
   | EOF
 
+let equals (a : t) (b : t) = a = b
+
 let to_string = function
   | LeftParen -> "("
   | RightParen -> ")"

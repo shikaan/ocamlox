@@ -74,7 +74,7 @@ end
 
 type t =
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
-  | Grouping of { expression : t }
+  | Grouping of { expr : t }
   | Literal of { value : Literal.t }
   | Unary of { operator : UnaryOperator.t; right : t }
 
@@ -83,7 +83,7 @@ let rec to_string = function
       Printf.sprintf "(%s %s %s)"
         (BinaryOperator.to_string operator)
         (to_string left) (to_string right)
-  | Grouping { expression } -> Printf.sprintf "(%s)" (to_string expression)
+  | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
   | Literal { value } -> Literal.to_string value
   | Unary { operator; right } ->
       Printf.sprintf "(%s %s)"
