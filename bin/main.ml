@@ -6,10 +6,9 @@ let run source =
   let line =
     match tokens with
     | Error e -> "Error: " ^ Errors.to_string e source
-    | Ok tok ->
-        "~> "
-        ^ List.fold_left tok ~init:"[" ~f:(fun acc i ->
-            acc ^ TokenType.to_string i ^ ", ")
+    | Ok toks ->
+        "~> ["
+        ^ String.concat (List.map toks ~f:Token.to_string) ~sep:", "
         ^ "]"
   in
   Stdio.printf "%s\n" line

@@ -1,12 +1,11 @@
 open OUnit2
 open Ocamlox
-open TokenType
 
 let assert_scan (src : string) expected =
   let print l =
     match l with
     | Ok l ->
-        List.fold_left (fun a i -> a ^ TokenType.to_string i ^ ", ") "[" l ^ "]"
+        List.fold_left (fun a i -> a ^ Token.to_string i ^ ", ") "[" l ^ "]"
     | Error e -> Errors.to_string e src
   in
   assert_equal ~printer:print expected (Scanner.scan src)
@@ -29,8 +28,10 @@ let single_char =
 let multiple =
   "multiple tokens"
   >::: [
-         ("two tokens" >:: fun _ -> assert_scan "()" (Ok [ LeftParen; RightParen; EOF ]));
-         ("mixed tokens" >:: fun _ -> assert_scan "{,}" (Ok [ LeftBrace; Comma; RightBrace; EOF ]));
+         ( "two tokens" >:: fun _ ->
+           assert_scan "()" (Ok [ LeftParen; RightParen; EOF ]) );
+         ( "mixed tokens" >:: fun _ ->
+           assert_scan "{,}" (Ok [ LeftBrace; Comma; RightBrace; EOF ]) );
          ("empty string" >:: fun _ -> assert_scan "" (Ok [ EOF ]));
        ]
 
@@ -39,12 +40,10 @@ let errors =
   >::: [
          ( "unrecognized character" >:: fun _ ->
            assert_scan "@"
-             (Error (Errors.UnexpectedToken { line = 1; token = '@' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 1; token = '@' })) );
          ( "error stops scanning" >:: fun _ ->
            assert_scan "(@"
-             (Error (Errors.UnexpectedToken { line = 1; token = '@' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 1; token = '@' })) );
        ]
 
 let operators =
@@ -57,7 +56,8 @@ let operators =
          ("less" >:: fun _ -> assert_scan "<" (Ok [ Less; EOF ]));
          ("less equal" >:: fun _ -> assert_scan "<=" (Ok [ LessEqual; EOF ]));
          ("greater" >:: fun _ -> assert_scan ">" (Ok [ Greater; EOF ]));
-         ("greater equal" >:: fun _ -> assert_scan ">=" (Ok [ GreaterEqual; EOF ]));
+         ( "greater equal" >:: fun _ ->
+           assert_scan ">=" (Ok [ GreaterEqual; EOF ]) );
        ]
 
 let newlines =
@@ -65,12 +65,10 @@ let newlines =
   >::: [
          ( "error on line 2" >:: fun _ ->
            assert_scan "\n@"
-             (Error (Errors.UnexpectedToken { line = 2; token = '@' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 2; token = '@' })) );
          ( "error on line 3" >:: fun _ ->
            assert_scan "\n\n@"
-             (Error (Errors.UnexpectedToken { line = 3; token = '@' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 3; token = '@' })) );
        ]
 
 let comments =
@@ -78,44 +76,47 @@ let comments =
   >::: [
          ("slash" >:: fun _ -> assert_scan "/" (Ok [ Slash; EOF ]));
          ("comment is ignored" >:: fun _ -> assert_scan "//" (Ok [ EOF ]));
-         ("comment with text is ignored" >:: fun _ -> assert_scan "// this is a comment" (Ok [ EOF ]));
+         ( "comment with text is ignored" >:: fun _ ->
+           assert_scan "// this is a comment" (Ok [ EOF ]) );
          ( "comment does not consume next line" >:: fun _ ->
-           assert_scan "// comment\n(" (Ok [ LeftParen; EOF ])
-         );
+           assert_scan "// comment\n(" (Ok [ LeftParen; EOF ]) );
        ]
 
 let strings =
   "strings"
   >::: [
-         ("simple string" >:: fun _ -> assert_scan "\"hello\"" (Ok [ String "hello"; EOF ]));
-         ("empty string literal" >:: fun _ -> assert_scan "\"\"" (Ok [ String ""; EOF ]));
+         ( "simple string" >:: fun _ ->
+           assert_scan "\"hello\"" (Ok [ String "hello"; EOF ]) );
+         ( "empty string literal" >:: fun _ ->
+           assert_scan "\"\"" (Ok [ String ""; EOF ]) );
          ( "string in context" >:: fun _ ->
-           assert_scan "(\"hello\")" (Ok [ LeftParen; String "hello"; RightParen; EOF ])
-         );
+           assert_scan "(\"hello\")"
+             (Ok [ LeftParen; String "hello"; RightParen; EOF ]) );
          ( "unterminated string" >:: fun _ ->
            assert_scan "\"hello"
              (Error (Errors.UnterminatedString { line = 1; partial = "hello" }))
          );
          ( "unterminated empty string" >:: fun _ ->
            assert_scan "\""
-             (Error (Errors.UnterminatedString { line = 1; partial = "" }))
-         );
+             (Error (Errors.UnterminatedString { line = 1; partial = "" })) );
          ( "unterminated string with spaces" >:: fun _ ->
            assert_scan "\"hello world"
-             (Error (Errors.UnterminatedString { line = 1; partial = "hello world" }))
+             (Error
+                (Errors.UnterminatedString { line = 1; partial = "hello world" }))
          );
          ( "unterminated string on second line" >:: fun _ ->
            assert_scan "\n\"hello"
              (Error (Errors.UnterminatedString { line = 2; partial = "hello" }))
          );
-         ("multiline string" >:: fun _ -> assert_scan "\"foo\nbar\"" (Ok [ String "foo\nbar"; EOF ]));
+         ( "multiline string" >:: fun _ ->
+           assert_scan "\"foo\nbar\"" (Ok [ String "foo\nbar"; EOF ]) );
          ( "multiline string updates line number" >:: fun _ ->
            assert_scan "\"foo\nbar\"\n@"
-             (Error (Errors.UnexpectedToken { line = 3; token = '@' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 3; token = '@' })) );
          ( "unterminated multiline string reports last line" >:: fun _ ->
            assert_scan "\"foo\nbar"
-             (Error (Errors.UnterminatedString { line = 2; partial = "foo\nbar" }))
+             (Error
+                (Errors.UnterminatedString { line = 2; partial = "foo\nbar" }))
          );
        ]
 
@@ -124,34 +125,33 @@ let numbers =
   >::: [
          ("integer" >:: fun _ -> assert_scan "123" (Ok [ Number 123.0; EOF ]));
          ("float" >:: fun _ -> assert_scan "3.14" (Ok [ Number 3.14; EOF ]));
-         ("negative integer" >:: fun _ -> assert_scan "-1" (Ok [ Minus; Number 1.0; EOF ]));
-         ("negative float" >:: fun _ -> assert_scan "-1.5" (Ok [ Minus; Number 1.5; EOF ]));
-         ("positive integer" >:: fun _ -> assert_scan "+42" (Ok [ Plus; Number 42.0; EOF ]));
-         ("positive float" >:: fun _ -> assert_scan "+2.5" (Ok [ Plus; Number 2.5; EOF ]));
+         ( "negative integer" >:: fun _ ->
+           assert_scan "-1" (Ok [ Minus; Number 1.0; EOF ]) );
+         ( "negative float" >:: fun _ ->
+           assert_scan "-1.5" (Ok [ Minus; Number 1.5; EOF ]) );
+         ( "positive integer" >:: fun _ ->
+           assert_scan "+42" (Ok [ Plus; Number 42.0; EOF ]) );
+         ( "positive float" >:: fun _ ->
+           assert_scan "+2.5" (Ok [ Plus; Number 2.5; EOF ]) );
          ( "invalid number" >:: fun _ ->
            assert_scan "1.2.3"
-             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3" }))
-         );
+             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3" })) );
          ( "double dot" >:: fun _ ->
            assert_scan "1..2"
-             (Error (Errors.InvalidNumber { line = 1; partial = "1..2" }))
-         );
+             (Error (Errors.InvalidNumber { line = 1; partial = "1..2" })) );
          ( "many dots" >:: fun _ ->
            assert_scan "1.2.3.4"
-             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3.4" }))
-         );
+             (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3.4" })) );
          ( "invalid number on second line" >:: fun _ ->
            assert_scan "\n1.2.3"
-             (Error (Errors.InvalidNumber { line = 2; partial = "1.2.3" }))
-         );
+             (Error (Errors.InvalidNumber { line = 2; partial = "1.2.3" })) );
          ( "leading dot is a dot token not a number" >:: fun _ ->
-           assert_scan ".123" (Ok [ Dot; Number 123.0; EOF ])
-         );
-         ("trailing dot" >:: fun _ -> assert_scan "123." (Ok [ Number 123.0; EOF ]));
+           assert_scan ".123" (Ok [ Dot; Number 123.0; EOF ]) );
+         ( "trailing dot" >:: fun _ ->
+           assert_scan "123." (Ok [ Number 123.0; EOF ]) );
          ( "number followed by letters" >:: fun _ ->
            assert_scan "123dasd"
-             (Error (Errors.UnexpectedToken { line = 1; token = 'd' }))
-         );
+             (Error (Errors.UnexpectedToken { line = 1; token = 'd' })) );
        ]
 
 let keywords =
@@ -173,13 +173,12 @@ let keywords =
          ("true" >:: fun _ -> assert_scan "true" (Ok [ True; EOF ]));
          ("var" >:: fun _ -> assert_scan "var" (Ok [ Var; EOF ]));
          ("while" >:: fun _ -> assert_scan "while" (Ok [ While; EOF ]));
-         ("identifier" >:: fun _ -> assert_scan "foo" (Ok [ Identifier "foo"; EOF ]));
+         ( "identifier" >:: fun _ ->
+           assert_scan "foo" (Ok [ Identifier "foo"; EOF ]) );
          ( "identifier with underscore" >:: fun _ ->
-           assert_scan "foo_bar" (Ok [ Identifier "foo_bar"; EOF ])
-         );
+           assert_scan "foo_bar" (Ok [ Identifier "foo_bar"; EOF ]) );
          ( "keyword prefix is identifier" >:: fun _ ->
-           assert_scan "andmore" (Ok [ Identifier "andmore"; EOF ])
-         );
+           assert_scan "andmore" (Ok [ Identifier "andmore"; EOF ]) );
        ]
 
 let () =
