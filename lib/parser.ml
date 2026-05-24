@@ -56,6 +56,7 @@ let parse tokens =
   and comparison () =
     binary term Token.Kind.[ Greater; GreaterEqual; Less; LessEqual ]
   and equality () = binary comparison Token.Kind.[ BangEqual; EqualEqual ]
-  and expression () = equality () in
+  and comma () = binary equality Token.Kind.[ Comma ]
+  and expression () = comma () in
 
   expression ()

@@ -288,6 +288,21 @@ let precedence =
                      operator = BinaryOperator.EqualEqual;
                      right = Literal { value = Literal.True };
                    })) );
+         ( "comma has lowest precedence" >:: fun _ ->
+           assert_parse "1 == 2, 1"
+             (Ok
+                (Binary
+                   {
+                     left =
+                       Binary
+                         {
+                           left = Literal { value = Literal.Number 1. };
+                           operator = BinaryOperator.EqualEqual;
+                           right = Literal { value = Literal.Number 2. };
+                         };
+                     operator = BinaryOperator.Comma;
+                     right = Literal { value = Literal.Number 1. };
+                   })) );
        ]
 
 let errors =

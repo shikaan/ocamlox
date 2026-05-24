@@ -33,6 +33,7 @@ module BinaryOperator = struct
     | Minus
     | Star
     | Slash
+    | Comma
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
   let of_token (t : Token.t) =
@@ -47,6 +48,7 @@ module BinaryOperator = struct
     | Token.Kind.Minus -> Minus
     | Token.Kind.Star -> Star
     | Token.Kind.Slash -> Slash
+    | Token.Kind.Comma -> Comma
     | _ -> invalid_arg "BinaryOperator.of_token: not a binary operator token"
 
   let to_string = function
@@ -60,6 +62,7 @@ module BinaryOperator = struct
     | Minus -> "-"
     | Star -> "*"
     | Slash -> "/"
+    | Comma -> ","
 end
 
 module UnaryOperator = struct
