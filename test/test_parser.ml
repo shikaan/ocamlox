@@ -299,7 +299,7 @@ let errors =
          );
          ( "invalid token" >:: fun _ ->
            assert_parse ")"
-             (Error (Errors.InvalidToken { line = 1; token = ")" })) );
+             (Error (Errors.InvalidExpression { line = 1; token = ")" })) );
          ( "scan error propagates" >:: fun _ ->
            assert_parse "@"
              (Error (Errors.UnexpectedToken { line = 1; token = '@' })) );

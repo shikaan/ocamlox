@@ -5,7 +5,7 @@ type t =
   | UnterminatedString of { line : int; partial : string }
   | InvalidNumber of { line : int; partial : string }
   | UnterminatedExpression of { line : int; expected : string }
-  | InvalidToken of { line : int; token : string }
+  | InvalidExpression of { line : int; token : string }
 
 let to_string e src =
   let noline = "..." in
@@ -26,6 +26,6 @@ let to_string e src =
   | UnterminatedExpression { line; expected } ->
       Printf.sprintf "Unterminated expression: expected %s at\n%2d | %s"
         expected line (get_srcline line)
-  | InvalidToken { line; token } ->
-      Printf.sprintf "Invalid token '%s' at\n%2d | %s" token line
+  | InvalidExpression { line; token } ->
+      Printf.sprintf "Expected expression: got '%s' at\n%2d | %s" token line
         (get_srcline line)

@@ -40,7 +40,7 @@ let parse tokens =
               Ok (Grouping { expr })
           | _ -> Error (UnterminatedExpression { line; expected = ")" })))
     | Some { kind = k; line } ->
-        Error (InvalidToken { line; token = Token.Kind.to_string k })
+        Error (InvalidExpression { line; token = Token.Kind.to_string k })
     | None -> invalid_arg "out of bounds"
   and unary () =
     match peek () with
