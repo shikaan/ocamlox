@@ -2,16 +2,12 @@ open Base
 open Ocamlox
 
 let run source =
-  let tokens = Scanner.scan source in
   let line =
-    match tokens with
+    match Result.(Scanner.scan source >>= Parser.parse) with
     | Error e -> "Error: " ^ Errors.to_string e source
-    | Ok toks ->
-        "~> ["
-        ^ String.concat (List.map toks ~f:Token.to_string) ~sep:", "
-        ^ "]"
+    | Ok ast -> " ~> " ^ Expression.to_string ast
   in
-  Stdio.printf "%s\n" line
+  Stdio.print_endline line
 
 let err ?status fmt =
   let status = Option.value status ~default:1 in

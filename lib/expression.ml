@@ -4,12 +4,13 @@ module Literal = struct
   type t = String of string | Number of float | True | False | Nil
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
-  let of_token = function
-    | Token.String s -> String s
-    | Token.Number n -> Number n
-    | Token.True -> True
-    | Token.False -> False
-    | Token.Nil -> Nil
+  let of_token (t : Token.t) =
+    match t.kind with
+    | Token.Kind.String s -> String s
+    | Token.Kind.Number n -> Number n
+    | Token.Kind.True -> True
+    | Token.Kind.False -> False
+    | Token.Kind.Nil -> Nil
     | _ -> invalid_arg "Literal.of_token: not a literal token"
 
   let to_string = function
@@ -34,17 +35,18 @@ module BinaryOperator = struct
     | Slash
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
-  let of_token = function
-    | Token.EqualEqual -> EqualEqual
-    | Token.BangEqual -> BangEqual
-    | Token.Less -> Less
-    | Token.LessEqual -> LessEqual
-    | Token.Greater -> Greater
-    | Token.GreaterEqual -> GreaterEqual
-    | Token.Plus -> Plus
-    | Token.Minus -> Minus
-    | Token.Star -> Star
-    | Token.Slash -> Slash
+  let of_token (t : Token.t) =
+    match t.kind with
+    | Token.Kind.EqualEqual -> EqualEqual
+    | Token.Kind.BangEqual -> BangEqual
+    | Token.Kind.Less -> Less
+    | Token.Kind.LessEqual -> LessEqual
+    | Token.Kind.Greater -> Greater
+    | Token.Kind.GreaterEqual -> GreaterEqual
+    | Token.Kind.Plus -> Plus
+    | Token.Kind.Minus -> Minus
+    | Token.Kind.Star -> Star
+    | Token.Kind.Slash -> Slash
     | _ -> invalid_arg "BinaryOperator.of_token: not a binary operator token"
 
   let to_string = function
@@ -64,9 +66,10 @@ module UnaryOperator = struct
   type t = Minus | Bang
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
-  let of_token = function
-    | Token.Minus -> Minus
-    | Token.Bang -> Bang
+  let of_token (t : Token.t) =
+    match t.kind with
+    | Token.Kind.Minus -> Minus
+    | Token.Kind.Bang -> Bang
     | _ -> invalid_arg "UnaryOperator.of_token: not a unary operator token"
 
   let to_string = function Minus -> "-" | Bang -> "!"

@@ -1,14 +1,17 @@
 open OUnit2
 open Ocamlox
+open Token.Kind
 
 let assert_scan (src : string) expected =
   let print l =
     match l with
-    | Ok l ->
-        List.fold_left (fun a i -> a ^ Token.to_string i ^ ", ") "[" l ^ "]"
+    | Ok l -> List.fold_left (fun a i -> a ^ to_string i ^ ", ") "[" l ^ "]"
     | Error e -> Errors.to_string e src
   in
-  assert_equal ~printer:print expected (Scanner.scan src)
+  let result =
+    Scanner.scan src |> Result.map (List.map (fun t -> t.Token.kind))
+  in
+  assert_equal ~printer:print expected result
 
 let single_char =
   "single character"
@@ -181,6 +184,57 @@ let keywords =
            assert_scan "andmore" (Ok [ Identifier "andmore"; EOF ]) );
        ]
 
+let assert_scan_lines (src : string) expected =
+  let print l =
+    match l with
+    | Ok l ->
+        List.fold_left
+          (fun a { Token.kind; line } ->
+            a ^ to_string kind ^ "@" ^ string_of_int line ^ ", ")
+          "[" l
+        ^ "]"
+    | Error e -> Errors.to_string e src
+  in
+  assert_equal ~printer:print expected (Scanner.scan src)
+
+let line_numbers =
+  "line numbers"
+  >::: [
+         ( "single token on line 1" >:: fun _ ->
+           assert_scan_lines "("
+             (Ok
+                [
+                  { Token.kind = LeftParen; line = 1 }; { kind = EOF; line = 1 };
+                ]) );
+         ( "token on line 2" >:: fun _ ->
+           assert_scan_lines "\n("
+             (Ok
+                [
+                  { Token.kind = LeftParen; line = 2 }; { kind = EOF; line = 2 };
+                ]) );
+         ( "tokens across lines" >:: fun _ ->
+           assert_scan_lines "(\n)"
+             (Ok
+                [
+                  { Token.kind = LeftParen; line = 1 };
+                  { kind = RightParen; line = 2 };
+                  { kind = EOF; line = 2 };
+                ]) );
+         ( "multiline string token tracks opening line" >:: fun _ ->
+           assert_scan_lines "\"foo\nbar\""
+             (Ok
+                [
+                  { Token.kind = String "foo\nbar"; line = 1 };
+                  { kind = EOF; line = 2 };
+                ]) );
+         ( "token after comment retains correct line" >:: fun _ ->
+           assert_scan_lines "// comment\n("
+             (Ok
+                [
+                  { Token.kind = LeftParen; line = 2 }; { kind = EOF; line = 2 };
+                ]) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -194,4 +248,5 @@ let () =
          strings;
          numbers;
          keywords;
+         line_numbers;
        ])

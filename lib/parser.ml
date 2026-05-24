@@ -1,12 +1,13 @@
 open Base
 open Expression
+open Errors
 
 let parse tokens =
   let pos = ref 0 in
   let peek () = List.nth tokens !pos in
 
   let binary inner tokens =
-    let cmp t = List.mem tokens t ~equal:Token.equals in
+    let cmp (t : Token.t) = List.mem tokens t.kind ~equal:Token.Kind.equal in
     let rec loop left =
       match peek () with
       | Some tok when cmp tok -> (
@@ -22,36 +23,39 @@ let parse tokens =
 
   let rec primary () =
     match peek () with
-    | Some (Token.Number _ as t)
-    | Some (Token.String _ as t)
-    | Some (Token.True as t)
-    | Some (Token.False as t)
-    | Some (Token.Nil as t) ->
+    | Some ({ kind = Token.Kind.Number _ } as t)
+    | Some ({ kind = Token.Kind.String _ } as t)
+    | Some ({ kind = Token.Kind.True } as t)
+    | Some ({ kind = Token.Kind.False } as t)
+    | Some ({ kind = Token.Kind.Nil } as t) ->
+        Int.incr pos;
         Ok (Literal { value = Literal.of_token t })
-    | Some Token.LeftParen -> (
+    | Some { kind = Token.Kind.LeftParen; line } -> (
         Int.incr pos;
         Result.(
           expression () >>= fun expr ->
           match peek () with
-          | Some Token.RightParen ->
+          | Some { kind = Token.Kind.RightParen } ->
               Int.incr pos;
               Ok (Grouping { expr })
-          | _ -> Error "Expected ) after expression.")
-        (* TODO: Line nr *))
-    | _ -> Error "Unexpected token ) after expression." (* TODO: Line nr *)
+          | _ -> Error (UnterminatedExpression { line; expected = ")" })))
+    | Some { kind = k; line } ->
+        Error (InvalidToken { line; token = Token.Kind.to_string k })
+    | None -> invalid_arg "out of bounds"
   and unary () =
     match peek () with
-    | Some (Token.Bang as t) | Some (Token.Minus as t) ->
+    | Some ({ kind = Token.Kind.Bang } as t)
+    | Some ({ kind = Token.Kind.Minus } as t) ->
+        Int.incr pos;
         Result.(
           unary () >>= fun right ->
           Ok (Unary { operator = UnaryOperator.of_token t; right }))
     | _ -> primary ()
-  and factor () = binary unary [ Token.Slash; Token.Star ]
-  and term () = binary factor [ Token.Minus; Token.Plus ]
+  and factor () = binary unary Token.Kind.[ Slash; Star ]
+  and term () = binary factor Token.Kind.[ Minus; Plus ]
   and comparison () =
-    binary term
-      [ Token.Greater; Token.GreaterEqual; Token.Less; Token.LessEqual ]
-  and equality () = binary comparison [ Token.BangEqual; Token.Equal ]
+    binary term Token.Kind.[ Greater; GreaterEqual; Less; LessEqual ]
+  and equality () = binary comparison Token.Kind.[ BangEqual; EqualEqual ]
   and expression () = equality () in
 
   expression ()

@@ -9,8 +9,8 @@ let scan src =
   let pos = ref 0 in
 
   let peek () = if !pos < String.length src then Some src.[!pos] else None in
-
   let read () = Option.map (peek ()) ~f:(fun c -> Int.incr pos; c) in
+  let tok t : Token.t option = Some { kind = t; line = !line } in
 
   let scan_token () =
     let match_next next =
@@ -19,7 +19,7 @@ let scan src =
       | _ -> false
     in
 
-    let twochar_op next yes no = Some (if match_next next then yes else no) in
+    let twochar_op next yes no = tok (if match_next next then yes else no) in
 
     let rec skip_line () =
       match peek () with
@@ -29,10 +29,17 @@ let scan src =
     in
 
     let string () =
+      let start_line = !line in
       let buf = Buffer.create 8 in
       let rec loop () =
         match read () with
-        | Some '"' -> Ok (Some (Token.String (Buffer.contents buf)))
+        | Some '"' ->
+            Ok
+              (Some
+                 {
+                   Token.kind = Token.Kind.String (Buffer.contents buf);
+                   line = start_line;
+                 })
         | Some '\n' -> Int.incr line; Buffer.add_char buf '\n'; loop ()
         | Some c -> Buffer.add_char buf c; loop ()
         | None ->
@@ -54,7 +61,7 @@ let scan src =
                 match peek () with
                 | Some c when is_word_char c ->
                     Error (Errors.UnexpectedToken { line = !line; token = c })
-                | _ -> Ok (Some (Token.Number n)))
+                | _ -> Ok (tok (Token.Kind.Number n)))
             | None ->
                 Error
                   (Errors.InvalidNumber
@@ -75,45 +82,46 @@ let scan src =
     in
 
     match read () with
-    | None -> Ok (Some Token.EOF)
-    | Some '(' -> Ok (Some Token.LeftParen)
-    | Some ')' -> Ok (Some Token.RightParen)
-    | Some '{' -> Ok (Some Token.LeftBrace)
-    | Some '}' -> Ok (Some Token.RightBrace)
-    | Some ',' -> Ok (Some Token.Comma)
-    | Some '.' -> Ok (Some Token.Dot)
-    | Some '-' -> Ok (Some Token.Minus)
-    | Some '+' -> Ok (Some Token.Plus)
-    | Some ';' -> Ok (Some Token.Semicolon)
-    | Some '*' -> Ok (Some Token.Star)
-    | Some '!' -> Ok (twochar_op '=' Token.BangEqual Token.Bang)
-    | Some '=' -> Ok (twochar_op '=' Token.EqualEqual Token.Equal)
-    | Some '<' -> Ok (twochar_op '=' Token.LessEqual Token.Less)
-    | Some '>' -> Ok (twochar_op '=' Token.GreaterEqual Token.Greater)
-    | Some '/' -> Ok (if match_next '/' then skip_line () else Some Token.Slash)
+    | None -> Ok (tok Token.Kind.EOF)
+    | Some '(' -> Ok (tok Token.Kind.LeftParen)
+    | Some ')' -> Ok (tok Token.Kind.RightParen)
+    | Some '{' -> Ok (tok Token.Kind.LeftBrace)
+    | Some '}' -> Ok (tok Token.Kind.RightBrace)
+    | Some ',' -> Ok (tok Token.Kind.Comma)
+    | Some '.' -> Ok (tok Token.Kind.Dot)
+    | Some '-' -> Ok (tok Token.Kind.Minus)
+    | Some '+' -> Ok (tok Token.Kind.Plus)
+    | Some ';' -> Ok (tok Token.Kind.Semicolon)
+    | Some '*' -> Ok (tok Token.Kind.Star)
+    | Some '!' -> Ok (twochar_op '=' Token.Kind.BangEqual Token.Kind.Bang)
+    | Some '=' -> Ok (twochar_op '=' Token.Kind.EqualEqual Token.Kind.Equal)
+    | Some '<' -> Ok (twochar_op '=' Token.Kind.LessEqual Token.Kind.Less)
+    | Some '>' -> Ok (twochar_op '=' Token.Kind.GreaterEqual Token.Kind.Greater)
+    | Some '/' ->
+        Ok (if match_next '/' then skip_line () else tok Token.Kind.Slash)
     | Some ' ' | Some '\r' | Some '\t' -> Ok None
     | Some '\n' -> Int.incr line; Ok None
     | Some '"' -> string ()
     | Some c when Char.is_digit c -> number c
     | Some c when is_word_start_char c -> (
         match word c with
-        | "and" -> Ok (Some Token.And)
-        | "class" -> Ok (Some Token.Class)
-        | "else" -> Ok (Some Token.Else)
-        | "false" -> Ok (Some Token.False)
-        | "for" -> Ok (Some Token.For)
-        | "fn" -> Ok (Some Token.Fun)
-        | "if" -> Ok (Some Token.If)
-        | "nil" -> Ok (Some Token.Nil)
-        | "or" -> Ok (Some Token.Or)
-        | "print" -> Ok (Some Token.Print)
-        | "return" -> Ok (Some Token.Return)
-        | "super" -> Ok (Some Token.Super)
-        | "this" -> Ok (Some Token.This)
-        | "true" -> Ok (Some Token.True)
-        | "var" -> Ok (Some Token.Var)
-        | "while" -> Ok (Some Token.While)
-        | s -> Ok (Some (Token.Identifier s)))
+        | "and" -> Ok (tok Token.Kind.And)
+        | "class" -> Ok (tok Token.Kind.Class)
+        | "else" -> Ok (tok Token.Kind.Else)
+        | "false" -> Ok (tok Token.Kind.False)
+        | "for" -> Ok (tok Token.Kind.For)
+        | "fn" -> Ok (tok Token.Kind.Fun)
+        | "if" -> Ok (tok Token.Kind.If)
+        | "nil" -> Ok (tok Token.Kind.Nil)
+        | "or" -> Ok (tok Token.Kind.Or)
+        | "print" -> Ok (tok Token.Kind.Print)
+        | "return" -> Ok (tok Token.Kind.Return)
+        | "super" -> Ok (tok Token.Kind.Super)
+        | "this" -> Ok (tok Token.Kind.This)
+        | "true" -> Ok (tok Token.Kind.True)
+        | "var" -> Ok (tok Token.Kind.Var)
+        | "while" -> Ok (tok Token.Kind.While)
+        | s -> Ok (tok (Token.Kind.Identifier s)))
     | Some c -> Error (Errors.UnexpectedToken { line = !line; token = c })
   in
 
@@ -121,7 +129,8 @@ let scan src =
     Result.(
       scan_token () >>= function
       | None -> loop tokens (* keep going *)
-      | Some Token.EOF -> Ok (List.rev (Token.EOF :: tokens))
+      | Some { kind = Token.Kind.EOF; line } ->
+          Ok (List.rev (Token.{ kind = Kind.EOF; line } :: tokens))
       | Some token -> loop (token :: tokens))
   in
   loop []
