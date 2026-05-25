@@ -93,6 +93,8 @@ let scan src =
     | Some '+' -> Ok (tok Token.Kind.Plus)
     | Some ';' -> Ok (tok Token.Kind.Semicolon)
     | Some '*' -> Ok (tok Token.Kind.Star)
+    | Some '?' -> Ok (tok Token.Kind.QuestionMark)
+    | Some ':' -> Ok (tok Token.Kind.Colon)
     | Some '!' -> Ok (twochar_op '=' Token.Kind.BangEqual Token.Kind.Bang)
     | Some '=' -> Ok (twochar_op '=' Token.Kind.EqualEqual Token.Kind.Equal)
     | Some '<' -> Ok (twochar_op '=' Token.Kind.LessEqual Token.Kind.Less)

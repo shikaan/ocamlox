@@ -6,6 +6,10 @@ let parse tokens =
   let pos = ref 0 in
   let peek () = List.nth tokens !pos in
 
+  let last_line =
+    Option.(List.last tokens >>= fun (l : Token.t) -> some l.line)
+  in
+
   let binary inner tokens =
     let cmp (t : Token.t) = List.mem tokens t.kind ~equal:Token.Kind.equal in
     let rec loop left =
@@ -56,7 +60,27 @@ let parse tokens =
   and comparison () =
     binary term Token.Kind.[ Greater; GreaterEqual; Less; LessEqual ]
   and equality () = binary comparison Token.Kind.[ BangEqual; EqualEqual ]
-  and comma () = binary equality Token.Kind.[ Comma ]
+  and ternary () =
+    Result.(
+      equality () >>= fun left ->
+      match peek () with
+      | Some { kind = Token.Kind.QuestionMark } -> (
+          Int.incr pos;
+          ternary () >>= fun mid ->
+          match peek () with
+          | Some { kind = Token.Kind.Colon } ->
+              Int.incr pos;
+              ternary () >>= fun right ->
+              Ok (Ternary { left; mid; right })
+          | Some { kind; line } ->
+              let token = Token.Kind.to_string kind in
+              Error (Errors.InvalidExpression { line; token })
+          | None ->
+              Error
+                (Errors.UnterminatedExpression
+                   { line = Option.value_exn last_line; expected = ":" }))
+      | _ -> Ok left)
+  and comma () = binary ternary Token.Kind.[ Comma ]
   and expression () = comma () in
 
   expression ()

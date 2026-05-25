@@ -79,12 +79,16 @@ module UnaryOperator = struct
 end
 
 type t =
+  | Ternary of { left: t; mid: t; right: t } 
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
   | Grouping of { expr : t }
   | Literal of { value : Literal.t }
   | Unary of { operator : UnaryOperator.t; right : t }
 
 let rec to_string = function
+  | Ternary { left; mid; right } ->
+      Printf.sprintf "(if %s %s %s)"
+        (to_string left) (to_string mid) (to_string right)
   | Binary { left; operator; right } ->
       Printf.sprintf "(%s %s %s)"
         (BinaryOperator.to_string operator)

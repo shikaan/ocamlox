@@ -11,6 +11,8 @@ module Kind = struct
     | Semicolon
     | Slash
     | Star
+    | QuestionMark
+    | Colon
     | Bang
     | BangEqual
     | Equal
@@ -54,6 +56,8 @@ module Kind = struct
     | Semicolon -> ";"
     | Slash -> "/"
     | Star -> "*"
+    | QuestionMark -> "?"
+    | Colon -> ":"
     | Bang -> "!"
     | BangEqual -> "!="
     | Equal -> "="

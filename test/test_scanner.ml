@@ -26,6 +26,8 @@ let single_char =
          ("plus" >:: fun _ -> assert_scan "+" (Ok [ Plus; EOF ]));
          ("semicolon" >:: fun _ -> assert_scan ";" (Ok [ Semicolon; EOF ]));
          ("star" >:: fun _ -> assert_scan "*" (Ok [ Star; EOF ]));
+         ("question mark" >:: fun _ -> assert_scan "?" (Ok [ QuestionMark; EOF ]));
+         ("colon" >:: fun _ -> assert_scan ":" (Ok [ Colon; EOF ]));
        ]
 
 let multiple =

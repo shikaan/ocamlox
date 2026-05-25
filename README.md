@@ -7,7 +7,8 @@ A `lox` implementation from [Crafting Interpreters](https://craftinginterpreters
 
 ```
 expression  → comma ;
-comma       → equality ( "," equality )*;
+comma       → ternary ( "," ternary )*;
+ternary     → equality ("?" ternary ":" ternary)?; 
 equality    → comparison ( ( "!=" | "==" ) comparison )* ;
 comparison  → term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
 term        → factor ( ( "-" | "+" ) factor )* ;

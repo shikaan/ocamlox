@@ -305,11 +305,151 @@ let precedence =
                    })) );
        ]
 
+let ternary =
+  "ternary"
+  >::: [
+         ( "basic" >:: fun _ ->
+           assert_parse "true ? 1 : 2"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid = Literal { value = Literal.Number 1.0 };
+                     right = Literal { value = Literal.Number 2.0 };
+                   })) );
+         ( "nested in then" >:: fun _ ->
+           assert_parse "true ? false ? 1 : 2 : 3"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid =
+                       Ternary
+                         {
+                           left = Literal { value = Literal.False };
+                           mid = Literal { value = Literal.Number 1.0 };
+                           right = Literal { value = Literal.Number 2.0 };
+                         };
+                     right = Literal { value = Literal.Number 3.0 };
+                   })) );
+         ( "nested in else" >:: fun _ ->
+           assert_parse "true ? 1 : false ? 2 : 3"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid = Literal { value = Literal.Number 1.0 };
+                     right =
+                       Ternary
+                         {
+                           left = Literal { value = Literal.False };
+                           mid = Literal { value = Literal.Number 2.0 };
+                           right = Literal { value = Literal.Number 3.0 };
+                         };
+                   })) );
+         ( "expression in condition" >:: fun _ ->
+           assert_parse "1 == 1 ? true : false"
+             (Ok
+                (Ternary
+                   {
+                     left =
+                       Binary
+                         {
+                           left = Literal { value = Literal.Number 1.0 };
+                           operator = BinaryOperator.EqualEqual;
+                           right = Literal { value = Literal.Number 1.0 };
+                         };
+                     mid = Literal { value = Literal.True };
+                     right = Literal { value = Literal.False };
+                   })) );
+         ( "expression in then" >:: fun _ ->
+           assert_parse "true ? 1 + 2 : 3"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid =
+                       Binary
+                         {
+                           left = Literal { value = Literal.Number 1.0 };
+                           operator = BinaryOperator.Plus;
+                           right = Literal { value = Literal.Number 2.0 };
+                         };
+                     right = Literal { value = Literal.Number 3.0 };
+                   })) );
+         ( "expression in else" >:: fun _ ->
+           assert_parse "true ? 1 : 2 * 3"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid = Literal { value = Literal.Number 1.0 };
+                     right =
+                       Binary
+                         {
+                           left = Literal { value = Literal.Number 2.0 };
+                           operator = BinaryOperator.Star;
+                           right = Literal { value = Literal.Number 3.0 };
+                         };
+                   })) );
+         ( "comma in then via grouping" >:: fun _ ->
+           assert_parse "true ? (1, 2) : 3"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid =
+                       Grouping
+                         {
+                           expr =
+                             Binary
+                               {
+                                 left = Literal { value = Literal.Number 1.0 };
+                                 operator = BinaryOperator.Comma;
+                                 right = Literal { value = Literal.Number 2.0 };
+                               };
+                         };
+                     right = Literal { value = Literal.Number 3.0 };
+                   })) );
+         ( "comma in else via grouping" >:: fun _ ->
+           assert_parse "true ? 1 : (2, 3)"
+             (Ok
+                (Ternary
+                   {
+                     left = Literal { value = Literal.True };
+                     mid = Literal { value = Literal.Number 1.0 };
+                     right =
+                       Grouping
+                         {
+                           expr =
+                             Binary
+                               {
+                                 left = Literal { value = Literal.Number 2.0 };
+                                 operator = BinaryOperator.Comma;
+                                 right = Literal { value = Literal.Number 3.0 };
+                               };
+                         };
+                   })) );
+         ( "missing colon hits EOF" >:: fun _ ->
+           assert_parse "true ? 1"
+             (Error (Errors.InvalidExpression { line = 1; token = "EOF" })) );
+         ( "missing colon hits EOF on later line" >:: fun _ ->
+           assert_parse "true ?\n1"
+             (Error (Errors.InvalidExpression { line = 2; token = "EOF" })) );
+         ( "invalid token where colon expected" >:: fun _ ->
+           assert_parse "true ? 1 )"
+             (Error (Errors.InvalidExpression { line = 1; token = ")" })) );
+       ]
+
 let errors =
   "errors"
   >::: [
          ( "unterminated grouping" >:: fun _ ->
            assert_parse "(1"
+             (Error (Errors.UnterminatedExpression { line = 1; expected = ")" }))
+         );
+         ( "unterminated grouping reports opening paren line not EOF line" >:: fun _ ->
+           assert_parse "(\n1"
              (Error (Errors.UnterminatedExpression { line = 1; expected = ")" }))
          );
          ( "invalid token" >:: fun _ ->
@@ -332,5 +472,6 @@ let () =
          equality;
          grouping;
          precedence;
+         ternary;
          errors;
        ])

@@ -97,4 +97,117 @@ let grouping =
              "((nil))" );
        ]
 
-let () = run_test_tt_main (test_list [ literals; unary; binary; grouping ])
+let ternary =
+  "ternary"
+  >::: [
+         ( "simple" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid = Literal { value = Literal.Number 1.0 };
+                  right = Literal { value = Literal.Number 2.0 };
+                })
+             "(if true 1. 2.)" );
+         ( "nested in then" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid =
+                    Ternary
+                      {
+                        left = Literal { value = Literal.False };
+                        mid = Literal { value = Literal.Number 1.0 };
+                        right = Literal { value = Literal.Number 2.0 };
+                      };
+                  right = Literal { value = Literal.Number 3.0 };
+                })
+             "(if true (if false 1. 2.) 3.)" );
+         ( "nested in else" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid = Literal { value = Literal.Number 1.0 };
+                  right =
+                    Ternary
+                      {
+                        left = Literal { value = Literal.False };
+                        mid = Literal { value = Literal.Number 2.0 };
+                        right = Literal { value = Literal.Number 3.0 };
+                      };
+                })
+             "(if true 1. (if false 2. 3.))" );
+         ( "expression in then" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid =
+                    Binary
+                      {
+                        left = Literal { value = Literal.Number 1.0 };
+                        operator = BinaryOperator.Plus;
+                        right = Literal { value = Literal.Number 2.0 };
+                      };
+                  right = Literal { value = Literal.Number 3.0 };
+                })
+             "(if true (+ 1. 2.) 3.)" );
+         ( "expression in else" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid = Literal { value = Literal.Number 1.0 };
+                  right =
+                    Binary
+                      {
+                        left = Literal { value = Literal.Number 2.0 };
+                        operator = BinaryOperator.Star;
+                        right = Literal { value = Literal.Number 3.0 };
+                      };
+                })
+             "(if true 1. (* 2. 3.))" );
+         ( "comma in then" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid =
+                    Grouping
+                      {
+                        expr =
+                          Binary
+                            {
+                              left = Literal { value = Literal.Number 1.0 };
+                              operator = BinaryOperator.Comma;
+                              right = Literal { value = Literal.Number 2.0 };
+                            };
+                      };
+                  right = Literal { value = Literal.Number 3.0 };
+                })
+             "(if true ((, 1. 2.)) 3.)" );
+         ( "comma in else" >:: fun _ ->
+           assert_to_string
+             (Ternary
+                {
+                  left = Literal { value = Literal.True };
+                  mid = Literal { value = Literal.Number 1.0 };
+                  right =
+                    Grouping
+                      {
+                        expr =
+                          Binary
+                            {
+                              left = Literal { value = Literal.Number 2.0 };
+                              operator = BinaryOperator.Comma;
+                              right = Literal { value = Literal.Number 3.0 };
+                            };
+                      };
+                })
+             "(if true 1. ((, 2. 3.)))" );
+       ]
+
+let () =
+  run_test_tt_main (test_list [ literals; unary; binary; grouping; ternary ])

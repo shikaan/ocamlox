@@ -27,5 +27,5 @@ let to_string e src =
       Printf.sprintf "Unterminated expression: expected %s at\n%2d | %s"
         expected line (get_srcline line)
   | InvalidExpression { line; token } ->
-      Printf.sprintf "Expected expression: got '%s' at\n%2d | %s" token line
-        (get_srcline line)
+      Printf.sprintf "Invalid expression: got unexpected '%s' at\n%2d | %s"
+        token line (get_srcline line)
