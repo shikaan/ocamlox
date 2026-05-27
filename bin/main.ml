@@ -3,9 +3,9 @@ open Ocamlox
 
 let run source =
   let line =
-    match Result.(Scanner.scan source >>= Parser.parse) with
+    match Result.(Scanner.scan source >>= Parser.parse >>= Interpreter.interpret) with
     | Error e -> "Error: " ^ Errors.to_string e source
-    | Ok ast -> " ~> " ^ Expression.to_string ast
+    | Ok value -> " ~> " ^ Value.to_string value
   in
   Stdio.print_endline line
 

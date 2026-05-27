@@ -1,0 +1,67 @@
+open Base
+
+let rec interpret =
+  let unary operator right =
+    Result.(
+      interpret right >>= fun right' ->
+      match operator with
+      | Expression.UnaryOperator.Bang ->
+          let banged = not (Value.is_truthy right') in
+          Ok (Value.Boolean banged)
+      | Expression.UnaryOperator.Minus -> (
+          match right' with
+          | Value.Number n -> Ok (Value.Number (-.n))
+          | _ -> Error (Errors.UnexpectedType { operator = "-" })))
+  in
+
+  let binary operator left right =
+    let cmp a b fn operator =
+      Value.(
+        match (a, b) with
+        | Number a, Number b -> Ok (Boolean (fn a b))
+        | _ -> Error (Errors.UnexpectedType { operator }))
+    in
+    let math a b fn operator =
+      Value.(
+        match (a, b) with
+        | Number a, Number b -> Ok (Number (fn a b))
+        | _ -> Error (Errors.UnexpectedType { operator }))
+    in
+    Result.(
+      interpret left >>= fun left' ->
+      interpret right >>= fun right' ->
+      match operator with
+      | Expression.BinaryOperator.EqualEqual ->
+          Ok (Value.Boolean (Value.is_equal left' right'))
+      | Expression.BinaryOperator.BangEqual ->
+          Ok (Value.Boolean (not (Value.is_equal left' right')))
+      | Expression.BinaryOperator.Comma -> Ok right'
+      | Expression.BinaryOperator.Greater -> cmp left' right' Float.( > ) ">"
+      | Expression.BinaryOperator.GreaterEqual ->
+          cmp left' right' Float.( >= ) ">="
+      | Expression.BinaryOperator.Less -> cmp left' right' Float.( < ) "<"
+      | Expression.BinaryOperator.LessEqual ->
+          cmp left' right' Float.( <= ) "<="
+      | Expression.BinaryOperator.Plus -> (
+          Value.(
+            match (left', right') with
+            | Number a, Number b -> Ok (Number (a +. b))
+            | String a, String b -> Ok (String (a ^ b))
+            | _ -> Error (Errors.UnexpectedType { operator = "+" })))
+      | Expression.BinaryOperator.Minus -> math left' right' Float.( - ) "-"
+      | Expression.BinaryOperator.Star -> math left' right' Float.( * ) "*"
+      | Expression.BinaryOperator.Slash -> math left' right' Float.( / ) "/")
+  in
+
+  let ternary left mid right =
+    Result.(
+      interpret left >>= fun left' ->
+      if Value.is_truthy left' then interpret mid else interpret right)
+  in
+
+  function
+  | Expression.Literal { value } -> Ok (Value.of_literal value)
+  | Expression.Grouping { expr } -> interpret expr
+  | Expression.Unary { operator; right } -> unary operator right
+  | Expression.Ternary { left; mid; right } -> ternary left mid right
+  | Expression.Binary { operator; left; right } -> binary operator left right
