@@ -5,12 +5,12 @@ module Literal = struct
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
   let of_token (t : Token.t) =
-    match t.kind with
-    | Token.Kind.String s -> String s
-    | Token.Kind.Number n -> Number n
-    | Token.Kind.True -> True
-    | Token.Kind.False -> False
-    | Token.Kind.Nil -> Nil
+    match t.node with
+    | Token.String s -> String s
+    | Token.Number n -> Number n
+    | Token.True -> True
+    | Token.False -> False
+    | Token.Nil -> Nil
     | _ -> invalid_arg "Literal.of_token: not a literal token"
 
   let to_string = function
@@ -37,18 +37,18 @@ module BinaryOperator = struct
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
   let of_token (t : Token.t) =
-    match t.kind with
-    | Token.Kind.EqualEqual -> EqualEqual
-    | Token.Kind.BangEqual -> BangEqual
-    | Token.Kind.Less -> Less
-    | Token.Kind.LessEqual -> LessEqual
-    | Token.Kind.Greater -> Greater
-    | Token.Kind.GreaterEqual -> GreaterEqual
-    | Token.Kind.Plus -> Plus
-    | Token.Kind.Minus -> Minus
-    | Token.Kind.Star -> Star
-    | Token.Kind.Slash -> Slash
-    | Token.Kind.Comma -> Comma
+    match t.node with
+    | Token.EqualEqual -> EqualEqual
+    | Token.BangEqual -> BangEqual
+    | Token.Less -> Less
+    | Token.LessEqual -> LessEqual
+    | Token.Greater -> Greater
+    | Token.GreaterEqual -> GreaterEqual
+    | Token.Plus -> Plus
+    | Token.Minus -> Minus
+    | Token.Star -> Star
+    | Token.Slash -> Slash
+    | Token.Comma -> Comma
     | _ -> invalid_arg "BinaryOperator.of_token: not a binary operator token"
 
   let to_string = function
@@ -70,22 +70,24 @@ module UnaryOperator = struct
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
   let of_token (t : Token.t) =
-    match t.kind with
-    | Token.Kind.Minus -> Minus
-    | Token.Kind.Bang -> Bang
+    match t.node with
+    | Token.Minus -> Minus
+    | Token.Bang -> Bang
     | _ -> invalid_arg "UnaryOperator.of_token: not a unary operator token"
 
   let to_string = function Minus -> "-" | Bang -> "!"
 end
 
-type t =
-  | Ternary of { left: t; mid: t; right: t } 
+type t = expr Token.located
+and expr =
+  | Ternary of { left: t; mid: t; right: t }
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
   | Grouping of { expr : t }
   | Literal of { value : Literal.t }
   | Unary of { operator : UnaryOperator.t; right : t }
 
-let rec to_string = function
+let rec to_string { Token.node; _ } =
+  match node with
   | Ternary { left; mid; right } ->
       Printf.sprintf "(if %s %s %s)"
         (to_string left) (to_string mid) (to_string right)

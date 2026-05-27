@@ -6,7 +6,7 @@ type t =
   | InvalidNumber of { line : int; partial : string }
   | UnterminatedExpression of { line : int; expected : string }
   | InvalidExpression of { line : int; token : string }
-  | UnexpectedType of { operator: string }
+  | UnexpectedType of { line : int; operator : string }
 
 let to_string e src =
   let noline = "..." in
@@ -30,5 +30,6 @@ let to_string e src =
   | InvalidExpression { line; token } ->
       Printf.sprintf "Invalid expression: got unexpected '%s' at\n%2d | %s"
         token line (get_srcline line)
-  | UnexpectedType { operator } ->
-      Printf.sprintf "Unexpected type for operator %s" operator
+  | UnexpectedType { operator; line } ->
+      Printf.sprintf "Unexpected type for operator %s at\n%2d | %s" operator
+        line (get_srcline line)

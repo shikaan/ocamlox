@@ -2,32 +2,40 @@ open OUnit2
 open Ocamlox
 open Expression
 
-let assert_parse (src : string) expected =
-  let print = function
+let loc node = Token.{ node; line = 0 }
+
+let assert_parse (src : string) (expected : (Expression.t, Errors.t) result) =
+  let print_result = function
     | Ok expr -> Expression.to_string expr
     | Error e -> Errors.to_string e src
   in
   let result = Result.bind (Scanner.scan src) Parser.parse in
-  assert_equal ~printer:print expected result
+  match (result, expected) with
+  | Ok parsed, Ok expected_expr ->
+      assert_equal ~printer:(fun s -> s)
+        (Expression.to_string expected_expr)
+        (Expression.to_string parsed)
+  | _ ->
+      assert_equal ~printer:print_result expected result
 
 let literals =
   "literals"
   >::: [
          ( "number" >:: fun _ ->
-           assert_parse "123" (Ok (Literal { value = Literal.Number 123.0 })) );
+           assert_parse "123" (Ok (loc (Literal { value = Literal.Number 123.0 }))) );
          ( "float" >:: fun _ ->
-           assert_parse "3.14" (Ok (Literal { value = Literal.Number 3.14 })) );
+           assert_parse "3.14" (Ok (loc (Literal { value = Literal.Number 3.14 }))) );
          ( "string" >:: fun _ ->
            assert_parse "\"hello\""
-             (Ok (Literal { value = Literal.String "hello" })) );
+             (Ok (loc (Literal { value = Literal.String "hello" }))) );
          ( "empty string" >:: fun _ ->
-           assert_parse "\"\"" (Ok (Literal { value = Literal.String "" })) );
+           assert_parse "\"\"" (Ok (loc (Literal { value = Literal.String "" }))) );
          ( "true" >:: fun _ ->
-           assert_parse "true" (Ok (Literal { value = Literal.True })) );
+           assert_parse "true" (Ok (loc (Literal { value = Literal.True }))) );
          ( "false" >:: fun _ ->
-           assert_parse "false" (Ok (Literal { value = Literal.False })) );
+           assert_parse "false" (Ok (loc (Literal { value = Literal.False }))) );
          ( "nil" >:: fun _ ->
-           assert_parse "nil" (Ok (Literal { value = Literal.Nil })) );
+           assert_parse "nil" (Ok (loc (Literal { value = Literal.Nil }))) );
        ]
 
 let unary =
@@ -36,58 +44,58 @@ let unary =
          ( "bang" >:: fun _ ->
            assert_parse "!true"
              (Ok
-                (Unary
+                (loc (Unary
                    {
                      operator = UnaryOperator.Bang;
-                     right = Literal { value = Literal.True };
-                   })) );
+                     right = loc (Literal { value = Literal.True });
+                   }))) );
          ( "minus" >:: fun _ ->
            assert_parse "-1"
              (Ok
-                (Unary
+                (loc (Unary
                    {
                      operator = UnaryOperator.Minus;
-                     right = Literal { value = Literal.Number 1.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 1.0 });
+                   }))) );
          ( "double bang" >:: fun _ ->
            assert_parse "!!true"
              (Ok
-                (Unary
+                (loc (Unary
                    {
                      operator = UnaryOperator.Bang;
                      right =
-                       Unary
+                       loc (Unary
                          {
                            operator = UnaryOperator.Bang;
-                           right = Literal { value = Literal.True };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.True });
+                         });
+                   }))) );
          ( "minus minus" >:: fun _ ->
            assert_parse "--1"
              (Ok
-                (Unary
+                (loc (Unary
                    {
                      operator = UnaryOperator.Minus;
                      right =
-                       Unary
+                       loc (Unary
                          {
                            operator = UnaryOperator.Minus;
-                           right = Literal { value = Literal.Number 1.0 };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 1.0 });
+                         });
+                   }))) );
          ( "bang minus" >:: fun _ ->
            assert_parse "!-1"
              (Ok
-                (Unary
+                (loc (Unary
                    {
                      operator = UnaryOperator.Bang;
                      right =
-                       Unary
+                       loc (Unary
                          {
                            operator = UnaryOperator.Minus;
-                           right = Literal { value = Literal.Number 1.0 };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 1.0 });
+                         });
+                   }))) );
        ]
 
 let factor =
@@ -96,21 +104,21 @@ let factor =
          ( "multiply" >:: fun _ ->
            assert_parse "2 * 3"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 2.0 };
+                     left = loc (Literal { value = Literal.Number 2.0 });
                      operator = BinaryOperator.Star;
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "divide" >:: fun _ ->
            assert_parse "6 / 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 6.0 };
+                     left = loc (Literal { value = Literal.Number 6.0 });
                      operator = BinaryOperator.Slash;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
        ]
 
 let term =
@@ -119,21 +127,21 @@ let term =
          ( "add" >:: fun _ ->
            assert_parse "1 + 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.Plus;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
          ( "subtract" >:: fun _ ->
            assert_parse "3 - 1"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 3.0 };
+                     left = loc (Literal { value = Literal.Number 3.0 });
                      operator = BinaryOperator.Minus;
-                     right = Literal { value = Literal.Number 1.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 1.0 });
+                   }))) );
        ]
 
 let comparison =
@@ -142,39 +150,39 @@ let comparison =
          ( "less" >:: fun _ ->
            assert_parse "1 < 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.Less;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
          ( "less equal" >:: fun _ ->
            assert_parse "1 <= 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.LessEqual;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
          ( "greater" >:: fun _ ->
            assert_parse "1 > 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.Greater;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
          ( "greater equal" >:: fun _ ->
            assert_parse "1 >= 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.GreaterEqual;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
        ]
 
 let equality =
@@ -183,21 +191,21 @@ let equality =
          ( "equal equal" >:: fun _ ->
            assert_parse "1 == 1"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.EqualEqual;
-                     right = Literal { value = Literal.Number 1.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 1.0 });
+                   }))) );
          ( "bang equal" >:: fun _ ->
            assert_parse "1 != 2"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.BangEqual;
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
        ]
 
 let grouping =
@@ -205,21 +213,21 @@ let grouping =
   >::: [
          ( "parenthesized literal" >:: fun _ ->
            assert_parse "(1)"
-             (Ok (Grouping { expr = Literal { value = Literal.Number 1.0 } }))
+             (Ok (loc (Grouping { expr = loc (Literal { value = Literal.Number 1.0 }) })))
          );
          ( "parenthesized expression" >:: fun _ ->
            assert_parse "(1 + 2)"
              (Ok
-                (Grouping
+                (loc (Grouping
                    {
                      expr =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 1.0 };
+                           left = loc (Literal { value = Literal.Number 1.0 });
                            operator = BinaryOperator.Plus;
-                           right = Literal { value = Literal.Number 2.0 };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 2.0 });
+                         });
+                   }))) );
        ]
 
 let precedence =
@@ -228,81 +236,81 @@ let precedence =
          ( "multiply before add" >:: fun _ ->
            assert_parse "1 + 2 * 3"
              (Ok
-                (Binary
+                (loc (Binary
                    {
-                     left = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.Number 1.0 });
                      operator = BinaryOperator.Plus;
                      right =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 2.0 };
+                           left = loc (Literal { value = Literal.Number 2.0 });
                            operator = BinaryOperator.Star;
-                           right = Literal { value = Literal.Number 3.0 };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 3.0 });
+                         });
+                   }))) );
          ( "grouping overrides precedence" >:: fun _ ->
            assert_parse "(1 + 2) * 3"
              (Ok
-                (Binary
+                (loc (Binary
                    {
                      left =
-                       Grouping
+                       loc (Grouping
                          {
                            expr =
-                             Binary
+                             loc (Binary
                                {
-                                 left = Literal { value = Literal.Number 1.0 };
+                                 left = loc (Literal { value = Literal.Number 1.0 });
                                  operator = BinaryOperator.Plus;
-                                 right = Literal { value = Literal.Number 2.0 };
-                               };
-                         };
+                                 right = loc (Literal { value = Literal.Number 2.0 });
+                               });
+                         });
                      operator = BinaryOperator.Star;
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "unary before binary" >:: fun _ ->
            assert_parse "-2 * 3"
              (Ok
-                (Binary
+                (loc (Binary
                    {
                      left =
-                       Unary
+                       loc (Unary
                          {
                            operator = UnaryOperator.Minus;
-                           right = Literal { value = Literal.Number 2.0 };
-                         };
+                           right = loc (Literal { value = Literal.Number 2.0 });
+                         });
                      operator = BinaryOperator.Star;
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "comparison before equality" >:: fun _ ->
            assert_parse "1 < 2 == true"
              (Ok
-                (Binary
+                (loc (Binary
                    {
                      left =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 1.0 };
+                           left = loc (Literal { value = Literal.Number 1.0 });
                            operator = BinaryOperator.Less;
-                           right = Literal { value = Literal.Number 2.0 };
-                         };
+                           right = loc (Literal { value = Literal.Number 2.0 });
+                         });
                      operator = BinaryOperator.EqualEqual;
-                     right = Literal { value = Literal.True };
-                   })) );
+                     right = loc (Literal { value = Literal.True });
+                   }))) );
          ( "comma has lowest precedence" >:: fun _ ->
            assert_parse "1 == 2, 1"
              (Ok
-                (Binary
+                (loc (Binary
                    {
                      left =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 1. };
+                           left = loc (Literal { value = Literal.Number 1. });
                            operator = BinaryOperator.EqualEqual;
-                           right = Literal { value = Literal.Number 2. };
-                         };
+                           right = loc (Literal { value = Literal.Number 2. });
+                         });
                      operator = BinaryOperator.Comma;
-                     right = Literal { value = Literal.Number 1. };
-                   })) );
+                     right = loc (Literal { value = Literal.Number 1. });
+                   }))) );
        ]
 
 let ternary =
@@ -311,125 +319,125 @@ let ternary =
          ( "basic" >:: fun _ ->
            assert_parse "true ? 1 : 2"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
-                     mid = Literal { value = Literal.Number 1.0 };
-                     right = Literal { value = Literal.Number 2.0 };
-                   })) );
+                     left = loc (Literal { value = Literal.True });
+                     mid = loc (Literal { value = Literal.Number 1.0 });
+                     right = loc (Literal { value = Literal.Number 2.0 });
+                   }))) );
          ( "nested in then" >:: fun _ ->
            assert_parse "true ? false ? 1 : 2 : 3"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
+                     left = loc (Literal { value = Literal.True });
                      mid =
-                       Ternary
+                       loc (Ternary
                          {
-                           left = Literal { value = Literal.False };
-                           mid = Literal { value = Literal.Number 1.0 };
-                           right = Literal { value = Literal.Number 2.0 };
-                         };
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                           left = loc (Literal { value = Literal.False });
+                           mid = loc (Literal { value = Literal.Number 1.0 });
+                           right = loc (Literal { value = Literal.Number 2.0 });
+                         });
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "nested in else" >:: fun _ ->
            assert_parse "true ? 1 : false ? 2 : 3"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
-                     mid = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.True });
+                     mid = loc (Literal { value = Literal.Number 1.0 });
                      right =
-                       Ternary
+                       loc (Ternary
                          {
-                           left = Literal { value = Literal.False };
-                           mid = Literal { value = Literal.Number 2.0 };
-                           right = Literal { value = Literal.Number 3.0 };
-                         };
-                   })) );
+                           left = loc (Literal { value = Literal.False });
+                           mid = loc (Literal { value = Literal.Number 2.0 });
+                           right = loc (Literal { value = Literal.Number 3.0 });
+                         });
+                   }))) );
          ( "expression in condition" >:: fun _ ->
            assert_parse "1 == 1 ? true : false"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
                      left =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 1.0 };
+                           left = loc (Literal { value = Literal.Number 1.0 });
                            operator = BinaryOperator.EqualEqual;
-                           right = Literal { value = Literal.Number 1.0 };
-                         };
-                     mid = Literal { value = Literal.True };
-                     right = Literal { value = Literal.False };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 1.0 });
+                         });
+                     mid = loc (Literal { value = Literal.True });
+                     right = loc (Literal { value = Literal.False });
+                   }))) );
          ( "expression in then" >:: fun _ ->
            assert_parse "true ? 1 + 2 : 3"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
+                     left = loc (Literal { value = Literal.True });
                      mid =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 1.0 };
+                           left = loc (Literal { value = Literal.Number 1.0 });
                            operator = BinaryOperator.Plus;
-                           right = Literal { value = Literal.Number 2.0 };
-                         };
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 2.0 });
+                         });
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "expression in else" >:: fun _ ->
            assert_parse "true ? 1 : 2 * 3"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
-                     mid = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.True });
+                     mid = loc (Literal { value = Literal.Number 1.0 });
                      right =
-                       Binary
+                       loc (Binary
                          {
-                           left = Literal { value = Literal.Number 2.0 };
+                           left = loc (Literal { value = Literal.Number 2.0 });
                            operator = BinaryOperator.Star;
-                           right = Literal { value = Literal.Number 3.0 };
-                         };
-                   })) );
+                           right = loc (Literal { value = Literal.Number 3.0 });
+                         });
+                   }))) );
          ( "comma in then via grouping" >:: fun _ ->
            assert_parse "true ? (1, 2) : 3"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
+                     left = loc (Literal { value = Literal.True });
                      mid =
-                       Grouping
+                       loc (Grouping
                          {
                            expr =
-                             Binary
+                             loc (Binary
                                {
-                                 left = Literal { value = Literal.Number 1.0 };
+                                 left = loc (Literal { value = Literal.Number 1.0 });
                                  operator = BinaryOperator.Comma;
-                                 right = Literal { value = Literal.Number 2.0 };
-                               };
-                         };
-                     right = Literal { value = Literal.Number 3.0 };
-                   })) );
+                                 right = loc (Literal { value = Literal.Number 2.0 });
+                               });
+                         });
+                     right = loc (Literal { value = Literal.Number 3.0 });
+                   }))) );
          ( "comma in else via grouping" >:: fun _ ->
            assert_parse "true ? 1 : (2, 3)"
              (Ok
-                (Ternary
+                (loc (Ternary
                    {
-                     left = Literal { value = Literal.True };
-                     mid = Literal { value = Literal.Number 1.0 };
+                     left = loc (Literal { value = Literal.True });
+                     mid = loc (Literal { value = Literal.Number 1.0 });
                      right =
-                       Grouping
+                       loc (Grouping
                          {
                            expr =
-                             Binary
+                             loc (Binary
                                {
-                                 left = Literal { value = Literal.Number 2.0 };
+                                 left = loc (Literal { value = Literal.Number 2.0 });
                                  operator = BinaryOperator.Comma;
-                                 right = Literal { value = Literal.Number 3.0 };
-                               };
-                         };
-                   })) );
+                                 right = loc (Literal { value = Literal.Number 3.0 });
+                               });
+                         });
+                   }))) );
          ( "missing colon hits EOF" >:: fun _ ->
            assert_parse "true ? 1"
              (Error (Errors.InvalidExpression { line = 1; token = "EOF" })) );

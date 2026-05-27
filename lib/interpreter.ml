@@ -1,7 +1,7 @@
 open Base
 
 let rec interpret =
-  let unary operator right =
+  let unary operator right line =
     Result.(
       interpret right >>= fun right' ->
       match operator with
@@ -11,21 +11,21 @@ let rec interpret =
       | Expression.UnaryOperator.Minus -> (
           match right' with
           | Value.Number n -> Ok (Value.Number (-.n))
-          | _ -> Error (Errors.UnexpectedType { operator = "-" })))
+          | _ -> Error (Errors.UnexpectedType { operator = "-"; line })))
   in
 
-  let binary operator left right =
+  let binary operator left right line =
     let cmp a b fn operator =
       Value.(
         match (a, b) with
         | Number a, Number b -> Ok (Boolean (fn a b))
-        | _ -> Error (Errors.UnexpectedType { operator }))
+        | _ -> Error (Errors.UnexpectedType { operator; line }))
     in
     let math a b fn operator =
       Value.(
         match (a, b) with
         | Number a, Number b -> Ok (Number (fn a b))
-        | _ -> Error (Errors.UnexpectedType { operator }))
+        | _ -> Error (Errors.UnexpectedType { operator; line }))
     in
     Result.(
       interpret left >>= fun left' ->
@@ -47,7 +47,7 @@ let rec interpret =
             match (left', right') with
             | Number a, Number b -> Ok (Number (a +. b))
             | String a, String b -> Ok (String (a ^ b))
-            | _ -> Error (Errors.UnexpectedType { operator = "+" })))
+            | _ -> Error (Errors.UnexpectedType { operator = "+"; line })))
       | Expression.BinaryOperator.Minus -> math left' right' Float.( - ) "-"
       | Expression.BinaryOperator.Star -> math left' right' Float.( * ) "*"
       | Expression.BinaryOperator.Slash -> math left' right' Float.( / ) "/")
@@ -59,9 +59,11 @@ let rec interpret =
       if Value.is_truthy left' then interpret mid else interpret right)
   in
 
-  function
+  fun { Token.node; Token.line } ->
+  match node with
   | Expression.Literal { value } -> Ok (Value.of_literal value)
   | Expression.Grouping { expr } -> interpret expr
-  | Expression.Unary { operator; right } -> unary operator right
+  | Expression.Unary { operator; right } -> unary operator right line
   | Expression.Ternary { left; mid; right } -> ternary left mid right
   | Expression.Binary { operator; left; right } -> binary operator left right
+  line

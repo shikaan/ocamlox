@@ -11,14 +11,15 @@ let parse tokens =
   in
 
   let binary inner tokens =
-    let cmp (t : Token.t) = List.mem tokens t.kind ~equal:Token.Kind.equal in
+    let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
     let rec loop left =
       match peek () with
       | Some tok when cmp tok -> (
           let operator = BinaryOperator.of_token tok in
+          let line = tok.line in
           Int.incr pos;
           match inner () with
-          | Ok right -> loop (Binary { left; operator; right })
+          | Ok right -> loop Token.{ node = Binary { left; operator; right }; line }
           | Error e -> Error e)
       | _ -> Ok left
     in
@@ -27,60 +28,64 @@ let parse tokens =
 
   let rec primary () =
     match peek () with
-    | Some ({ kind = Token.Kind.Number _ } as t)
-    | Some ({ kind = Token.Kind.String _ } as t)
-    | Some ({ kind = Token.Kind.True } as t)
-    | Some ({ kind = Token.Kind.False } as t)
-    | Some ({ kind = Token.Kind.Nil } as t) ->
+    | Some ({ node = Token.Number _ } as t)
+    | Some ({ node = Token.String _ } as t)
+    | Some ({ node = Token.True } as t)
+    | Some ({ node = Token.False } as t)
+    | Some ({ node = Token.Nil } as t) ->
         Int.incr pos;
-        Ok (Literal { value = Literal.of_token t })
-    | Some { kind = Token.Kind.LeftParen; line } -> (
+        Ok Token.{ node = Literal { value = Literal.of_token t }; line = t.line }
+    | Some { node = Token.LeftParen; line } -> (
         Int.incr pos;
         Result.(
           expression () >>= fun expr ->
           match peek () with
-          | Some { kind = Token.Kind.RightParen } ->
+          | Some { node = Token.RightParen; _ } ->
               Int.incr pos;
-              Ok (Grouping { expr })
+              Ok Token.{ node = Grouping { expr }; line }
           | _ -> Error (UnterminatedExpression { line; expected = ")" })))
-    | Some { kind = k; line } ->
-        Error (InvalidExpression { line; token = Token.Kind.to_string k })
+    | Some { node = k; line } ->
+        Error (InvalidExpression { line; token = Token.to_string k })
     | None -> invalid_arg "out of bounds"
   and unary () =
     match peek () with
-    | Some ({ kind = Token.Kind.Bang } as t)
-    | Some ({ kind = Token.Kind.Minus } as t) ->
+    | Some ({ node = Token.Bang } as t)
+    | Some ({ node = Token.Minus } as t) ->
         Int.incr pos;
         Result.(
           unary () >>= fun right ->
-          Ok (Unary { operator = UnaryOperator.of_token t; right }))
+          Ok
+            Token.{
+              node = Unary { operator = UnaryOperator.of_token t; right };
+              line = t.line;
+            })
     | _ -> primary ()
-  and factor () = binary unary Token.Kind.[ Slash; Star ]
-  and term () = binary factor Token.Kind.[ Minus; Plus ]
+  and factor () = binary unary Token.[ Slash; Star ]
+  and term () = binary factor Token.[ Minus; Plus ]
   and comparison () =
-    binary term Token.Kind.[ Greater; GreaterEqual; Less; LessEqual ]
-  and equality () = binary comparison Token.Kind.[ BangEqual; EqualEqual ]
+    binary term Token.[ Greater; GreaterEqual; Less; LessEqual ]
+  and equality () = binary comparison Token.[ BangEqual; EqualEqual ]
   and ternary () =
     Result.(
       equality () >>= fun left ->
       match peek () with
-      | Some { kind = Token.Kind.QuestionMark } -> (
+      | Some { node = Token.QuestionMark; line } -> (
           Int.incr pos;
           ternary () >>= fun mid ->
           match peek () with
-          | Some { kind = Token.Kind.Colon } ->
+          | Some { node = Token.Colon; _ } ->
               Int.incr pos;
               ternary () >>= fun right ->
-              Ok (Ternary { left; mid; right })
-          | Some { kind; line } ->
-              let token = Token.Kind.to_string kind in
+              Ok Token.{ node = Ternary { left; mid; right }; line }
+          | Some { node; line } ->
+              let token = Token.to_string node in
               Error (Errors.InvalidExpression { line; token })
           | None ->
               Error
                 (Errors.UnterminatedExpression
                    { line = Option.value_exn last_line; expected = ":" }))
       | _ -> Ok left)
-  and comma () = binary ternary Token.Kind.[ Comma ]
+  and comma () = binary ternary Token.[ Comma ]
   and expression () = comma () in
 
   expression ()
