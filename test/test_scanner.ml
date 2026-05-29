@@ -1,6 +1,7 @@
 open OUnit2
 open Ocamlox
 open Token
+open Located
 
 let assert_scan (src : string) expected =
   let print l =

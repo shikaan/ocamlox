@@ -19,7 +19,8 @@ let parse tokens =
           let line = tok.line in
           Int.incr pos;
           match inner () with
-          | Ok right -> loop Token.{ node = Binary { left; operator; right }; line }
+          | Ok right ->
+              loop Located.{ node = Binary { left; operator; right }; line }
           | Error e -> Error e)
       | _ -> Ok left
     in
@@ -34,7 +35,8 @@ let parse tokens =
     | Some ({ node = Token.False } as t)
     | Some ({ node = Token.Nil } as t) ->
         Int.incr pos;
-        Ok Token.{ node = Literal { value = Literal.of_token t }; line = t.line }
+        Ok
+          Located.{ node = Literal { value = Literal.of_token t }; line = t.line }
     | Some { node = Token.LeftParen; line } -> (
         Int.incr pos;
         Result.(
@@ -42,23 +44,23 @@ let parse tokens =
           match peek () with
           | Some { node = Token.RightParen; _ } ->
               Int.incr pos;
-              Ok Token.{ node = Grouping { expr }; line }
+              Ok Located.{ node = Grouping { expr }; line }
           | _ -> Error (UnterminatedExpression { line; expected = ")" })))
     | Some { node = k; line } ->
         Error (InvalidExpression { line; token = Token.to_string k })
     | None -> invalid_arg "out of bounds"
   and unary () =
     match peek () with
-    | Some ({ node = Token.Bang } as t)
-    | Some ({ node = Token.Minus } as t) ->
+    | Some ({ node = Token.Bang } as t) | Some ({ node = Token.Minus } as t) ->
         Int.incr pos;
         Result.(
           unary () >>= fun right ->
           Ok
-            Token.{
-              node = Unary { operator = UnaryOperator.of_token t; right };
-              line = t.line;
-            })
+            Located.
+              {
+                node = Unary { operator = UnaryOperator.of_token t; right };
+                line = t.line;
+              })
     | _ -> primary ()
   and factor () = binary unary Token.[ Slash; Star ]
   and term () = binary factor Token.[ Minus; Plus ]
@@ -76,16 +78,53 @@ let parse tokens =
           | Some { node = Token.Colon; _ } ->
               Int.incr pos;
               ternary () >>= fun right ->
-              Ok Token.{ node = Ternary { left; mid; right }; line }
+              Ok Located.{ node = Ternary { left; mid; right }; line }
           | Some { node; line } ->
               let token = Token.to_string node in
-              Error (Errors.InvalidExpression { line; token })
+              Error (InvalidExpression { line; token })
           | None ->
               Error
-                (Errors.UnterminatedExpression
+                (UnterminatedExpression
                    { line = Option.value_exn last_line; expected = ":" }))
       | _ -> Ok left)
   and comma () = binary ternary Token.[ Comma ]
   and expression () = comma () in
 
-  expression ()
+  let statement () =
+    let stmt fn =
+      match peek () with
+      | None -> Ok None
+      | Some { node = Token.EOF } -> Ok None
+      | _ ->
+      Result.(
+        expression () >>= fun value ->
+        match peek () with
+        | Some { node = Token.Semicolon } ->
+            Int.incr pos;
+            Ok (Some (fn value))
+        | Some { node = Token.EOF; line } ->
+            Error 
+              (UnterminatedExpression
+                 { line = Option.value_exn last_line; expected = ";" })
+        | Some { node; line } ->
+            let token = Token.to_string node in
+            Error (InvalidExpression { token; line })
+        | None ->
+            Error
+              (UnterminatedExpression
+                 { line = Option.value_exn last_line; expected = ";" }))
+    in
+    match peek () with
+    | Some { node = Token.Print; _ } ->
+        Int.incr pos;
+        stmt (fun v -> Statement.Print v)
+    | _ -> stmt (fun v -> Statement.Expression v)
+  in
+
+  let rec loop statements = Result.(
+    statement () >>= function
+    | None -> Ok (List.rev statements)
+    | Some statement -> loop (statement :: statements)
+  ) in
+
+  loop []

@@ -1,6 +1,6 @@
 open Base
 
-let rec interpret =
+let rec interpret (expr: Expression.t) =
   let unary operator right line =
     Result.(
       interpret right >>= fun right' ->
@@ -59,11 +59,21 @@ let rec interpret =
       if Value.is_truthy left' then interpret mid else interpret right)
   in
 
-  fun { Token.node; Token.line } ->
-  match node with
+  match expr.node with
   | Expression.Literal { value } -> Ok (Value.of_literal value)
   | Expression.Grouping { expr } -> interpret expr
-  | Expression.Unary { operator; right } -> unary operator right line
+  | Expression.Unary { operator; right } -> unary operator right expr.line
   | Expression.Ternary { left; mid; right } -> ternary left mid right
-  | Expression.Binary { operator; left; right } -> binary operator left right
-  line
+  | Expression.Binary { operator; left; right } -> 
+      binary operator left right expr.line
+
+let execute statements = 
+  let execute_one = Result.(function
+  | Statement.Print expr -> (
+      interpret expr >>= fun value ->
+        Stdlib.print_endline (Value.to_string value);
+        Ok Value.Nil
+    )
+  | Statement.Expression expr -> interpret expr)
+  in
+  List.map statements ~f:execute_one |> Result.all

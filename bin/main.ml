@@ -1,14 +1,6 @@
 open Base
 open Ocamlox
 
-let run source =
-  let line =
-    match Result.(Scanner.scan source >>= Parser.parse >>= Interpreter.interpret) with
-    | Error e -> "Error: " ^ Errors.to_string e source
-    | Ok value -> " ~> " ^ Value.to_string value
-  in
-  Stdio.print_endline line
-
 let err ?status fmt =
   let status = Option.value status ~default:1 in
   Printf.ksprintf
@@ -18,6 +10,13 @@ let err ?status fmt =
     fmt
 
 let exec path =
+  let run src =
+    match
+      Result.(Scanner.scan src >>= Parser.parse >>= Interpreter.execute)
+    with
+    | Error e -> Stdio.prerr_endline (Errors.to_string e src)
+    | _ -> ()
+  in
   let valid_file = Stdlib.Sys.(file_exists path && is_regular_file path) in
   if not valid_file then err "'%s' does not exists or is not a valid file" path
   else
@@ -30,7 +29,17 @@ let repl () =
     Stdio.printf "> %!";
     match In_channel.input_line Stdio.stdin with
     | None -> continue := false
-    | Some line -> run line
+    | Some line ->
+        let response =
+          match
+            Result.(
+              Scanner.scan line >>= Parser.parse >>= Interpreter.execute
+              >>= fun values -> Ok (List.last_exn values))
+          with
+          | Error e -> "Error: " ^ Errors.to_string e line
+          | Ok value -> " ~> " ^ Value.to_string value
+        in
+        Stdio.print_endline response
   done
 
 let () =

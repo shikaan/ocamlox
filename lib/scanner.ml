@@ -37,7 +37,7 @@ let scan src =
             Ok
               (Some
                  {
-                   Token.node = Token.String (Buffer.contents buf);
+                   Located.node = Token.String (Buffer.contents buf);
                    line = start_line;
                  })
         | Some '\n' -> Int.incr line; Buffer.add_char buf '\n'; loop ()
@@ -99,8 +99,7 @@ let scan src =
     | Some '=' -> Ok (twochar_op '=' Token.EqualEqual Token.Equal)
     | Some '<' -> Ok (twochar_op '=' Token.LessEqual Token.Less)
     | Some '>' -> Ok (twochar_op '=' Token.GreaterEqual Token.Greater)
-    | Some '/' ->
-        Ok (if match_next '/' then skip_line () else tok Token.Slash)
+    | Some '/' -> Ok (if match_next '/' then skip_line () else tok Token.Slash)
     | Some ' ' | Some '\r' | Some '\t' -> Ok None
     | Some '\n' -> Int.incr line; Ok None
     | Some '"' -> string ()
@@ -132,7 +131,7 @@ let scan src =
       scan_token () >>= function
       | None -> loop tokens (* keep going *)
       | Some { node = Token.EOF; line } ->
-          Ok (List.rev (Token.{ node = EOF; line } :: tokens))
+          Ok (List.rev (Located.{ node = Token.EOF; line } :: tokens))
       | Some token -> loop (token :: tokens))
   in
   loop []

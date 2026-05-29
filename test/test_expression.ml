@@ -2,7 +2,7 @@ open OUnit2
 open Ocamlox
 open Expression
 
-let loc node = Token.{ node; line = 0 }
+let loc node = Located.{ node; line = 0 }
 
 let assert_to_string expr expected =
   assert_equal ~printer:(fun s -> s) expected (to_string expr)

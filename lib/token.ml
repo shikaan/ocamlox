@@ -1,6 +1,4 @@
-type 'a located = { node : 'a; line : int }
-
-type t = kind located
+type t = kind Located.t
 and kind =
   | LeftParen
   | RightParen

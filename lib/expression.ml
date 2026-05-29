@@ -78,7 +78,7 @@ module UnaryOperator = struct
   let to_string = function Minus -> "-" | Bang -> "!"
 end
 
-type t = expr Token.located
+type t = expr Located.t
 and expr =
   | Ternary of { left: t; mid: t; right: t }
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
@@ -86,7 +86,7 @@ and expr =
   | Literal of { value : Literal.t }
   | Unary of { operator : UnaryOperator.t; right : t }
 
-let rec to_string { Token.node; _ } =
+let rec to_string { Located.node; _ } =
   match node with
   | Ternary { left; mid; right } ->
       Printf.sprintf "(if %s %s %s)"
