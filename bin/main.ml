@@ -10,9 +10,10 @@ let err ?status fmt =
     fmt
 
 let exec path =
+  let env = Environment.create () in
   let run src =
     match
-      Result.(Scanner.scan src >>= Parser.parse >>= Interpreter.execute)
+      Result.(Scanner.scan src >>= Parser.parse >>= (Interpreter.execute env))
     with
     | Error e -> Stdio.prerr_endline (Errors.to_string e src)
     | _ -> ()
@@ -24,6 +25,7 @@ let exec path =
         In_channel.input_all in_channel |> run)
 
 let repl () =
+  let env = Environment.create () in
   let continue = ref true in
   while !continue do
     Stdio.printf "> %!";
@@ -33,7 +35,7 @@ let repl () =
         let response =
           match
             Result.(
-              Scanner.scan line >>= Parser.parse >>= Interpreter.execute
+              Scanner.scan line >>= Parser.parse >>= (Interpreter.execute env)
               >>= fun values -> Ok (List.last_exn values))
           with
           | Error e -> "Error: " ^ Errors.to_string e line

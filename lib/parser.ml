@@ -28,11 +28,13 @@ let parse tokens =
     | ({ node = Token.String _ } as t)
     | ({ node = Token.True } as t)
     | ({ node = Token.False } as t)
-    | ({ node = Token.Identifier _ } as t)
     | ({ node = Token.Nil } as t) ->
         Int.incr pos;
         let value = Literal.of_token t in
         Ok Located.{ node = Literal { value }; line = t.line }
+    | { node = Token.Identifier name; line } -> 
+        Int.incr pos;
+        Ok Located.{ node = Variable { name }; line }
     | { node = Token.LeftParen; line } ->
         Int.incr pos;
         expression () >>= fun expr ->

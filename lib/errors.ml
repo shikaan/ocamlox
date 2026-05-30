@@ -7,6 +7,7 @@ type t =
   | UnterminatedStatement of { line : int; expected : string }
   | InvalidExpression of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
+  | UndefinedVariable of { line : int; name : string }
 
 let to_string e src =
   let noline = "..." in
@@ -28,8 +29,11 @@ let to_string e src =
       Printf.sprintf "Unterminated statement: expected %s at\n%2d | %s" expected
         line (get_srcline line)
   | InvalidExpression { line; got; expected } ->
-      Printf.sprintf "Invalid expression: got'%s, expected %s at\n%2d | %s"
-        got expected line (get_srcline line)
+      Printf.sprintf "Invalid expression: got'%s, expected %s at\n%2d | %s" got
+        expected line (get_srcline line)
   | UnexpectedType { operator; line } ->
       Printf.sprintf "Unexpected type for operator %s at\n%2d | %s" operator
         line (get_srcline line)
+  | UndefinedVariable { name; line } ->
+      Printf.sprintf "Undefined variable %s at\n%2d | %s" name line
+        (get_srcline line)

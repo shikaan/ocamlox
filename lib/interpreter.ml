@@ -1,10 +1,10 @@
 open Base
 open Result
 
-let rec interpret (expr: Expression.t) =
+let rec interpret (expr: Expression.t) env =
   let unary operator right line =
     Result.(
-      interpret right >>= fun right' ->
+      interpret right env >>= fun right' ->
       match operator with
       | Expression.UnaryOperator.Bang ->
           let banged = not (Value.is_truthy right') in
@@ -29,8 +29,8 @@ let rec interpret (expr: Expression.t) =
         | _ -> Error (Errors.UnexpectedType { operator; line }))
     in
     Result.(
-      interpret left >>= fun left' ->
-      interpret right >>= fun right' ->
+      interpret left env >>= fun left' ->
+      interpret right env >>= fun right' ->
       match operator with
       | Expression.BinaryOperator.EqualEqual ->
           Ok (Value.Boolean (Value.is_equal left' right'))
@@ -56,28 +56,30 @@ let rec interpret (expr: Expression.t) =
 
   let ternary left mid right =
     Result.(
-      interpret left >>= fun left' ->
-      if Value.is_truthy left' then interpret mid else interpret right)
+      interpret left env >>= fun left' ->
+      if Value.is_truthy left' then interpret mid env else interpret right env)
   in
 
   match expr.node with
   | Expression.Literal { value } -> Ok (Value.of_literal value)
-  | Expression.Grouping { expr } -> interpret expr
+  | Expression.Grouping { expr } -> interpret expr env
   | Expression.Unary { operator; right } -> unary operator right expr.line
   | Expression.Ternary { left; mid; right } -> ternary left mid right
+  | Expression.Variable { name } -> 
+      Environment.get env name expr.line
   | Expression.Binary { operator; left; right } -> 
       binary operator left right expr.line
 
-let execute statements =
+let execute env statements =
   let execute_one = function
     | Statement.Print expr ->
-        interpret expr >>= fun value ->
+        interpret expr env >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
         Ok Value.Nil
-    | Statement.Expression expr -> interpret expr
+    | Statement.Expression expr -> interpret expr env
     | Statement.Var (name, expr) ->
-        interpret expr >>= fun value ->
-        let s = Printf.sprintf "%s = %s" name (Value.to_string value) in
-        Stdlib.print_endline s; Ok Value.Nil
+        interpret expr env >>= fun value ->
+        Environment.set env name value;   
+        Ok Value.Nil
   in
   List.map statements ~f:execute_one |> Result.all

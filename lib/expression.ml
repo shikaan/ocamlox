@@ -84,6 +84,7 @@ and expr =
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
   | Grouping of { expr : t }
   | Literal of { value : Literal.t }
+  | Variable of { name: string }
   | Unary of { operator : UnaryOperator.t; right : t }
 
 let rec to_string { Located.node; _ } =
@@ -97,6 +98,7 @@ let rec to_string { Located.node; _ } =
         (to_string left) (to_string right)
   | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
   | Literal { value } -> Literal.to_string value
+  | Variable { name } -> name
   | Unary { operator; right } ->
       Printf.sprintf "(%s %s)"
         (UnaryOperator.to_string operator)
