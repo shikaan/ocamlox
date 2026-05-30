@@ -8,6 +8,7 @@ type t =
   | InvalidExpression of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
   | UndefinedVariable of { line : int; name : string }
+  | InvalidAssignment of { line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -37,3 +38,5 @@ let to_string e src =
   | UndefinedVariable { name; line } ->
       Printf.sprintf "Undefined variable %s at\n%2d | %s" name line
         (get_srcline line)
+  | InvalidAssignment { line } ->
+      Printf.sprintf "Invalid assignent at\n%2d | %s" line (get_srcline line)

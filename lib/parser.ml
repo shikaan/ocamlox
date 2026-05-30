@@ -78,7 +78,18 @@ let parse tokens =
         Ok Located.{ node = Ternary { left; mid; right }; line }
     | _ -> Ok left
   and comma () = binary ternary Token.[ Comma ]
-  and expression () = comma () in
+  and assignment () =
+    comma () >>= fun expr ->
+    (match peek_exn () with
+    | { node = Token.Equal; line } ->
+        Int.incr pos;
+        assignment () >>= fun value ->
+          (match expr with 
+          | { node = Expression.Variable {name} }-> 
+              Ok Located.{ node = Expression.Assignment { name; value }; line }
+          | _ -> Error (InvalidAssignment { line }))
+    | _ -> Ok expr)
+  and expression () = assignment () in
 
   let statement () =
     let stmt fn =

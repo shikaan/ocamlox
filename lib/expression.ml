@@ -79,19 +79,21 @@ module UnaryOperator = struct
 end
 
 type t = expr Located.t
+
 and expr =
-  | Ternary of { left: t; mid: t; right: t }
+  | Ternary of { left : t; mid : t; right : t }
   | Binary of { left : t; operator : BinaryOperator.t; right : t }
   | Grouping of { expr : t }
   | Literal of { value : Literal.t }
-  | Variable of { name: string }
+  | Variable of { name : string }
+  | Assignment of { name : string; value : t }
   | Unary of { operator : UnaryOperator.t; right : t }
 
 let rec to_string { Located.node; _ } =
   match node with
   | Ternary { left; mid; right } ->
-      Printf.sprintf "(if %s %s %s)"
-        (to_string left) (to_string mid) (to_string right)
+      Printf.sprintf "(if %s %s %s)" (to_string left) (to_string mid)
+        (to_string right)
   | Binary { left; operator; right } ->
       Printf.sprintf "(%s %s %s)"
         (BinaryOperator.to_string operator)
@@ -99,6 +101,8 @@ let rec to_string { Located.node; _ } =
   | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
   | Literal { value } -> Literal.to_string value
   | Variable { name } -> name
+  | Assignment { name; value } ->
+      Printf.sprintf "(def %s %s)" name (to_string value)
   | Unary { operator; right } ->
       Printf.sprintf "(%s %s)"
         (UnaryOperator.to_string operator)

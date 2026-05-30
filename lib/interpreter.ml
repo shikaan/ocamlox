@@ -65,6 +65,9 @@ let rec interpret (expr: Expression.t) env =
   | Expression.Grouping { expr } -> interpret expr env
   | Expression.Unary { operator; right } -> unary operator right expr.line
   | Expression.Ternary { left; mid; right } -> ternary left mid right
+  | Expression.Assignment { name; value } ->
+      interpret value env >>= fun value' ->
+      (Environment.assign env name value' value.line) >>= fun () -> Ok value'
   | Expression.Variable { name } -> 
       Environment.get env name expr.line
   | Expression.Binary { operator; left; right } -> 
