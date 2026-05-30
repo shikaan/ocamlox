@@ -1,130 +1,130 @@
 open Base
 open Expression
 open Errors
+open Result
 
 let parse tokens =
   let pos = ref 0 in
-  let peek () = List.nth tokens !pos in
 
-  let last_line =
-    Option.(List.last tokens >>= fun (l : Token.t) -> some l.line)
+  (* Should never return none - there is an EOF token *)
+  let peek_exn () : Token.t = List.nth_exn tokens !pos in
+
+  let invalid_expression got expected line =
+    let got = Token.to_string got in
+    Error (InvalidExpression { line; got; expected })
   in
 
-  let binary inner tokens =
-    let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
-    let rec loop left =
-      match peek () with
-      | Some tok when cmp tok -> (
-          let operator = BinaryOperator.of_token tok in
-          let line = tok.line in
-          Int.incr pos;
-          match inner () with
-          | Ok right ->
-              loop Located.{ node = Binary { left; operator; right }; line }
-          | Error e -> Error e)
-      | _ -> Ok left
-    in
-    Result.(inner () >>= loop)
+  let expect_exn expected =
+    match peek_exn () with
+    | { node; line } as t when Token.equal node expected -> Int.incr pos; Ok t
+    | { node; line } ->
+        let expected' = Token.to_string expected in
+        invalid_expression node expected' line
   in
 
   let rec primary () =
-    match peek () with
-    | Some ({ node = Token.Number _ } as t)
-    | Some ({ node = Token.String _ } as t)
-    | Some ({ node = Token.True } as t)
-    | Some ({ node = Token.False } as t)
-    | Some ({ node = Token.Nil } as t) ->
+    match peek_exn () with
+    | ({ node = Token.Number _ } as t)
+    | ({ node = Token.String _ } as t)
+    | ({ node = Token.True } as t)
+    | ({ node = Token.False } as t)
+    | ({ node = Token.Identifier _ } as t)
+    | ({ node = Token.Nil } as t) ->
         Int.incr pos;
-        Ok
-          Located.{ node = Literal { value = Literal.of_token t }; line = t.line }
-    | Some { node = Token.LeftParen; line } -> (
+        let value = Literal.of_token t in
+        Ok Located.{ node = Literal { value }; line = t.line }
+    | { node = Token.LeftParen; line } ->
         Int.incr pos;
-        Result.(
-          expression () >>= fun expr ->
-          match peek () with
-          | Some { node = Token.RightParen; _ } ->
-              Int.incr pos;
-              Ok Located.{ node = Grouping { expr }; line }
-          | _ -> Error (UnterminatedExpression { line; expected = ")" })))
-    | Some { node = k; line } ->
-        Error (InvalidExpression { line; token = Token.to_string k })
-    | None -> invalid_arg "out of bounds"
+        expression () >>= fun expr ->
+        expect_exn Token.RightParen >>= fun _ ->
+        Ok Located.{ node = Grouping { expr }; line }
+    | { node = k; line } -> invalid_expression k "literal" line
   and unary () =
-    match peek () with
-    | Some ({ node = Token.Bang } as t) | Some ({ node = Token.Minus } as t) ->
+    match peek_exn () with
+    | ({ node = Token.Bang } as t) | ({ node = Token.Minus } as t) ->
         Int.incr pos;
-        Result.(
-          unary () >>= fun right ->
-          Ok
-            Located.
-              {
-                node = Unary { operator = UnaryOperator.of_token t; right };
-                line = t.line;
-              })
+        unary () >>= fun right ->
+        let operator = UnaryOperator.of_token t in
+        Ok Located.{ node = Unary { operator; right }; line = t.line }
     | _ -> primary ()
+  and binary inner tokens =
+    let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
+    let rec loop left =
+      match peek_exn () with
+      | tok when cmp tok ->
+          let line = tok.line in
+          Int.incr pos;
+          inner () >>= fun right ->
+          let operator = BinaryOperator.of_token tok in
+          loop Located.{ node = Binary { left; operator; right }; line }
+      | _ -> Ok left
+    in
+    inner () >>= loop
   and factor () = binary unary Token.[ Slash; Star ]
   and term () = binary factor Token.[ Minus; Plus ]
   and comparison () =
     binary term Token.[ Greater; GreaterEqual; Less; LessEqual ]
   and equality () = binary comparison Token.[ BangEqual; EqualEqual ]
   and ternary () =
-    Result.(
-      equality () >>= fun left ->
-      match peek () with
-      | Some { node = Token.QuestionMark; line } -> (
-          Int.incr pos;
-          ternary () >>= fun mid ->
-          match peek () with
-          | Some { node = Token.Colon; _ } ->
-              Int.incr pos;
-              ternary () >>= fun right ->
-              Ok Located.{ node = Ternary { left; mid; right }; line }
-          | Some { node; line } ->
-              let token = Token.to_string node in
-              Error (InvalidExpression { line; token })
-          | None ->
-              Error
-                (UnterminatedExpression
-                   { line = Option.value_exn last_line; expected = ":" }))
-      | _ -> Ok left)
+    equality () >>= fun left ->
+    match peek_exn () with
+    | { node = Token.QuestionMark; line } ->
+        Int.incr pos;
+        ternary () >>= fun mid ->
+        expect_exn Token.Colon >>= fun _ ->
+        ternary () >>= fun right ->
+        Ok Located.{ node = Ternary { left; mid; right }; line }
+    | _ -> Ok left
   and comma () = binary ternary Token.[ Comma ]
   and expression () = comma () in
 
   let statement () =
     let stmt fn =
-      match peek () with
-      | None -> Ok None
-      | Some { node = Token.EOF } -> Ok None
-      | _ ->
-      Result.(
-        expression () >>= fun value ->
-        match peek () with
-        | Some { node = Token.Semicolon } ->
-            Int.incr pos;
-            Ok (Some (fn value))
-        | Some { node = Token.EOF; line } ->
-            Error 
-              (UnterminatedExpression
-                 { line = Option.value_exn last_line; expected = ";" })
-        | Some { node; line } ->
-            let token = Token.to_string node in
-            Error (InvalidExpression { token; line })
-        | None ->
-            Error
-              (UnterminatedExpression
-                 { line = Option.value_exn last_line; expected = ";" }))
+      match peek_exn () with
+      | { node = Token.EOF } -> Ok None
+      | _ -> (
+          expression () >>= fun value ->
+          match peek_exn () with
+          | { node = Token.Semicolon } ->
+              Int.incr pos;
+              Ok (Some (fn value))
+          | { node = _; line } ->
+              Error (UnterminatedStatement { line; expected = ";" }))
     in
-    match peek () with
-    | Some { node = Token.Print; _ } ->
+    match peek_exn () with
+    | { node = Token.Print; _ } ->
         Int.incr pos;
         stmt (fun v -> Statement.Print v)
     | _ -> stmt (fun v -> Statement.Expression v)
   in
 
-  let rec loop statements = Result.(
-    statement () >>= function
+  let declaration () =
+    let nil line =
+      Located.{ line; node = Literal { value = Literal.Nil } }
+    in
+    match peek_exn () with
+    | { node = Token.Var; line } -> (
+        Int.incr pos;
+        match peek_exn () with
+        | { node = Token.Identifier name } -> (
+            Int.incr pos;
+            match peek_exn () with
+            | { node = Token.Equal } ->
+                Int.incr pos;
+                expression () >>= fun init ->
+                expect_exn Token.Semicolon >>= fun _ ->
+                Ok (Some (Statement.Var (name, init)))
+            | _ ->
+                expect_exn Token.Semicolon >>= fun _ ->
+                Ok (Some (Statement.Var (name, nil line))))
+        | { node = k; line } -> invalid_expression k "identifier" line)
+    | _ -> statement ()
+  in
+
+  let rec loop statements =
+    declaration () >>= function
     | None -> Ok (List.rev statements)
     | Some statement -> loop (statement :: statements)
-  ) in
+  in
 
   loop []

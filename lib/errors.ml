@@ -4,8 +4,8 @@ type t =
   | UnexpectedToken of { line : int; token : char }
   | UnterminatedString of { line : int; partial : string }
   | InvalidNumber of { line : int; partial : string }
-  | UnterminatedExpression of { line : int; expected : string }
-  | InvalidExpression of { line : int; token : string }
+  | UnterminatedStatement of { line : int; expected : string }
+  | InvalidExpression of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
 
 let to_string e src =
@@ -16,20 +16,20 @@ let to_string e src =
   in
   match e with
   | UnexpectedToken { line; token } ->
-      Printf.sprintf "Unexpected Token '%c' at\n%2d | %s" token line
+      Printf.sprintf "Unexpected charachter'%c at\n%2d | %s" token line
         (get_srcline line)
   | UnterminatedString { line; partial } ->
-      Printf.sprintf "Unterminated string '%s' at\n%2d | %s" partial line
+      Printf.sprintf "Unterminated string'%s at\n%2d | %s" partial line
         (get_srcline line)
   | InvalidNumber { line; partial } ->
-      Printf.sprintf "Invalid number '%s' at\n%2d | %s" partial line
+      Printf.sprintf "Invalid number %s at\n%2d | %s" partial line
         (get_srcline line)
-  | UnterminatedExpression { line; expected } ->
-      Printf.sprintf "Unterminated expression: expected %s at\n%2d | %s"
-        expected line (get_srcline line)
-  | InvalidExpression { line; token } ->
-      Printf.sprintf "Invalid expression: got unexpected '%s' at\n%2d | %s"
-        token line (get_srcline line)
+  | UnterminatedStatement { line; expected } ->
+      Printf.sprintf "Unterminated statement: expected %s at\n%2d | %s" expected
+        line (get_srcline line)
+  | InvalidExpression { line; got; expected } ->
+      Printf.sprintf "Invalid expression: got'%s, expected %s at\n%2d | %s"
+        got expected line (get_srcline line)
   | UnexpectedType { operator; line } ->
       Printf.sprintf "Unexpected type for operator %s at\n%2d | %s" operator
         line (get_srcline line)

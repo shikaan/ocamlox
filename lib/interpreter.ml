@@ -1,4 +1,5 @@
 open Base
+open Result
 
 let rec interpret (expr: Expression.t) =
   let unary operator right line =
@@ -67,13 +68,16 @@ let rec interpret (expr: Expression.t) =
   | Expression.Binary { operator; left; right } -> 
       binary operator left right expr.line
 
-let execute statements = 
-  let execute_one = Result.(function
-  | Statement.Print expr -> (
-      interpret expr >>= fun value ->
+let execute statements =
+  let execute_one = function
+    | Statement.Print expr ->
+        interpret expr >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
         Ok Value.Nil
-    )
-  | Statement.Expression expr -> interpret expr)
+    | Statement.Expression expr -> interpret expr
+    | Statement.Var (name, expr) ->
+        interpret expr >>= fun value ->
+        let s = Printf.sprintf "%s = %s" name (Value.to_string value) in
+        Stdlib.print_endline s; Ok Value.Nil
   in
   List.map statements ~f:execute_one |> Result.all
