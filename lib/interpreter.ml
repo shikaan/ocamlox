@@ -73,7 +73,7 @@ let rec interpret (expr: Expression.t) env =
   | Expression.Binary { operator; left; right } -> 
       binary operator left right expr.line
 
-let execute env statements =
+let rec execute env statements =
   let execute_one = function
     | Statement.Print expr ->
         interpret expr env >>= fun value ->
@@ -83,6 +83,10 @@ let execute env statements =
     | Statement.Var (name, expr) ->
         interpret expr env >>= fun value ->
         Environment.set env name value;   
+        Ok Value.Nil
+    | Statement.Block statements' ->
+        let inner = Environment.create ~parent:env () in
+        execute inner statements' >>= fun _ ->
         Ok Value.Nil
   in
   List.map statements ~f:execute_one |> Result.all

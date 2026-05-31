@@ -20,10 +20,11 @@ primary     → NUMBER | STRING | "true" | "false" | "nil" | "(" expression ")"
 ```
 
 ```
-program        → declaration* EOF ;
-declaration    → varDecl | statement ;
-statement      → exprStmt | printStmt ;
-exprStmt       → expression ";" ;
-printStmt      → "print" expression ";" ;
-varDecl        → "var" IDENTIFIER ( "=" expression )? ";" ;
+program     → declaration* EOF ;
+declaration → varDecl | statement ;
+statement   → exprStmt | printStmt | block ;
+block       → "{" declaration* "}" ;
+exprStmt    → expression ";" ;
+printStmt   → "print" expression ";" ;
+varDecl     → "var" IDENTIFIER ( "=" expression )? ";" ;
 ```

@@ -32,7 +32,7 @@ let parse tokens =
         Int.incr pos;
         let value = Literal.of_token t in
         Ok Located.{ node = Literal { value }; line = t.line }
-    | { node = Token.Identifier name; line } -> 
+    | { node = Token.Identifier name; line } ->
         Int.incr pos;
         Ok Located.{ node = Variable { name }; line }
     | { node = Token.LeftParen; line } ->
@@ -80,41 +80,19 @@ let parse tokens =
   and comma () = binary ternary Token.[ Comma ]
   and assignment () =
     comma () >>= fun expr ->
-    (match peek_exn () with
-    | { node = Token.Equal; line } ->
+    match peek_exn () with
+    | { node = Token.Equal; line } -> (
         Int.incr pos;
         assignment () >>= fun value ->
-          (match expr with 
-          | { node = Expression.Variable {name} }-> 
-              Ok Located.{ node = Expression.Assignment { name; value }; line }
-          | _ -> Error (InvalidAssignment { line }))
-    | _ -> Ok expr)
+        match expr with
+        | { node = Expression.Variable { name } } ->
+            Ok Located.{ node = Expression.Assignment { name; value }; line }
+        | _ -> Error (InvalidAssignment { line }))
+    | _ -> Ok expr
   and expression () = assignment () in
 
-  let statement () =
-    let stmt fn =
-      match peek_exn () with
-      | { node = Token.EOF } -> Ok None
-      | _ -> (
-          expression () >>= fun value ->
-          match peek_exn () with
-          | { node = Token.Semicolon } ->
-              Int.incr pos;
-              Ok (Some (fn value))
-          | { node = _; line } ->
-              Error (UnterminatedStatement { line; expected = ";" }))
-    in
-    match peek_exn () with
-    | { node = Token.Print; _ } ->
-        Int.incr pos;
-        stmt (fun v -> Statement.Print v)
-    | _ -> stmt (fun v -> Statement.Expression v)
-  in
-
-  let declaration () =
-    let nil line =
-      Located.{ line; node = Literal { value = Literal.Nil } }
-    in
+  let rec declaration () =
+    let nil line = Located.{ line; node = Literal { value = Literal.Nil } } in
     match peek_exn () with
     | { node = Token.Var; line } -> (
         Int.incr pos;
@@ -132,6 +110,37 @@ let parse tokens =
                 Ok (Some (Statement.Var (name, nil line))))
         | { node = k; line } -> invalid_expression k "identifier" line)
     | _ -> statement ()
+  and statement () =
+    let stmt fn =
+      match peek_exn () with
+      | { node = Token.EOF } -> Ok None
+      | _ -> (
+          expression () >>= fun value ->
+          match peek_exn () with
+          | { node = Token.Semicolon } ->
+              Int.incr pos;
+              Ok (Some (fn value))
+          | { node = _; line } ->
+              Error (UnterminatedStatement { line; expected = ";" }))
+    in
+    match peek_exn () with
+    | { node = Token.Print } ->
+        Int.incr pos;
+        stmt (fun v -> Statement.Print v)
+    | { node = Token.LeftBrace } ->
+        Int.incr pos;
+        let rec loop statements =
+          match peek_exn () with
+          | { node = Token.RightBrace } ->
+              Int.incr pos;
+              Ok (Some (Statement.Block (List.rev statements)))
+          | { node = n; line } -> (
+              declaration () >>= function
+              | Some statement -> loop (statement :: statements)
+              | None -> Error (UnterminatedStatement { line; expected = "}" }))
+        in
+        loop []
+    | _ -> stmt (fun v -> Statement.Expression v)
   in
 
   let rec loop statements =

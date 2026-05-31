@@ -51,4 +51,50 @@ let variables =
              (Errors.UndefinedVariable { name = "x"; line = 1 }) );
        ]
 
-let () = run_test_tt_main (test_list [ variables ])
+let assignment =
+  "assignment"
+  >::: [
+         ( "reassign variable" >:: fun _ ->
+           assert_values "var x = 1; x = 2; x;"
+             [ Value.Nil; Value.Number 2.0; Value.Number 2.0 ] );
+         ( "assignment is an expression returning the assigned value" >:: fun _ ->
+           assert_values "var x = 1; x = 2;"
+             [ Value.Nil; Value.Number 2.0 ] );
+         ( "self-referential assignment" >:: fun _ ->
+           assert_values "var x = 1; x = x + 1; x;"
+             [ Value.Nil; Value.Number 2.0; Value.Number 2.0 ] );
+         ( "assign to undefined variable returns error" >:: fun _ ->
+           assert_error "x = 1;"
+             (Errors.UndefinedVariable { name = "x"; line = 1 }) );
+       ]
+
+let blocks =
+  "blocks"
+  >::: [
+         ( "block returns nil" >:: fun _ ->
+           assert_values "{}" [ Value.Nil ] );
+         ( "block executes inner statements" >:: fun _ ->
+           assert_values "{ var x = 1; }" [ Value.Nil ] );
+         ( "inner variable is not visible outside block" >:: fun _ ->
+           assert_error "{ var x = 1; } x;"
+             (Errors.UndefinedVariable { name = "x"; line = 1 }) );
+         ( "block can read outer variable" >:: fun _ ->
+           assert_values "var x = 1; { x; }" [ Value.Nil; Value.Nil ] );
+         ( "block can reassign outer variable" >:: fun _ ->
+           assert_values "var x = 1; { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "inner variable shadows outer variable" >:: fun _ ->
+           assert_values "var x = 1; { var x = 2; x; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "nested blocks" >:: fun _ ->
+           assert_values "var x = 1; { var y = 2; { x = x + y; } } x;"
+             [ Value.Nil; Value.Nil; Value.Number 3.0 ] );
+         ( "shadowed variable has the inner value inside the block" >:: fun _ ->
+           assert_values "var x = 1; var y; { var x = 2; y = x; } y;"
+             [ Value.Nil; Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "reassigning a shadowing variable does not affect the outer one" >:: fun _ ->
+           assert_values "var x = 1; { var x = 2; x = 3; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+       ]
+
+let () = run_test_tt_main (test_list [ variables; assignment; blocks ])
