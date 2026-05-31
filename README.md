@@ -22,9 +22,10 @@ primary     → NUMBER | STRING | "true" | "false" | "nil" | "(" expression ")"
 ```
 program     → declaration* EOF ;
 declaration → varDecl | statement ;
-statement   → exprStmt | printStmt | block ;
+statement   → exprStmt | printStmt | ifStmt | block ;
 block       → "{" declaration* "}" ;
 exprStmt    → expression ";" ;
 printStmt   → "print" expression ";" ;
+ifStmt      → "if" expression block ("else" block)? ;
 varDecl     → "var" IDENTIFIER ( "=" expression )? ";" ;
 ```

@@ -1,7 +1,7 @@
 open Base
 open Result
 
-let rec interpret (expr: Expression.t) env =
+let rec interpret (expr : Expression.t) env =
   let unary operator right line =
     Result.(
       interpret right env >>= fun right' ->
@@ -67,14 +67,13 @@ let rec interpret (expr: Expression.t) env =
   | Expression.Ternary { left; mid; right } -> ternary left mid right
   | Expression.Assignment { name; value } ->
       interpret value env >>= fun value' ->
-      (Environment.assign env name value' value.line) >>= fun () -> Ok value'
-  | Expression.Variable { name } -> 
-      Environment.get env name expr.line
-  | Expression.Binary { operator; left; right } -> 
+      Environment.assign env name value' value.line >>= fun () -> Ok value'
+  | Expression.Variable { name } -> Environment.get env name expr.line
+  | Expression.Binary { operator; left; right } ->
       binary operator left right expr.line
 
 let rec execute env statements =
-  let execute_one = function
+  let rec execute_one = function
     | Statement.Print expr ->
         interpret expr env >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
@@ -82,11 +81,17 @@ let rec execute env statements =
     | Statement.Expression expr -> interpret expr env
     | Statement.Var (name, expr) ->
         interpret expr env >>= fun value ->
-        Environment.set env name value;   
+        Environment.set env name value;
         Ok Value.Nil
     | Statement.Block statements' ->
         let inner = Environment.create ~parent:env () in
-        execute inner statements' >>= fun _ ->
-        Ok Value.Nil
+        execute inner statements' >>= fun _ -> Ok Value.Nil
+    | Statement.If { condition; then_branch; else_branch } -> (
+        interpret condition env >>= fun cond ->
+        if Value.is_truthy cond then execute_one then_branch
+        else
+          match else_branch with
+          | Some statement -> execute_one statement
+          | None -> Ok Value.Nil)
   in
   List.map statements ~f:execute_one |> Result.all

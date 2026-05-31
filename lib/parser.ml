@@ -123,23 +123,44 @@ let parse tokens =
           | { node = _; line } ->
               Error (UnterminatedStatement { line; expected = ";" }))
     in
+    let block () =
+      Int.incr pos;
+      let rec loop statements =
+        match peek_exn () with
+        | { node = Token.RightBrace } ->
+            Int.incr pos;
+            Ok (Some (Statement.Block (List.rev statements)))
+        | { node = n; line } -> (
+            declaration () >>= function
+            | Some statement -> loop (statement :: statements)
+            | None -> Error (UnterminatedStatement { line; expected = "}" }))
+      in
+      loop []
+    in
     match peek_exn () with
     | { node = Token.Print } ->
         Int.incr pos;
         stmt (fun v -> Statement.Print v)
-    | { node = Token.LeftBrace } ->
+    | { node = Token.If } -> (
         Int.incr pos;
-        let rec loop statements =
-          match peek_exn () with
-          | { node = Token.RightBrace } ->
-              Int.incr pos;
-              Ok (Some (Statement.Block (List.rev statements)))
-          | { node = n; line } -> (
-              declaration () >>= function
-              | Some statement -> loop (statement :: statements)
-              | None -> Error (UnterminatedStatement { line; expected = "}" }))
-        in
-        loop []
+        expression () >>= fun condition ->
+        match peek_exn () with
+        | { node = Token.LeftBrace } -> (
+            block () >>= fun then_branch' ->
+            let then_branch = Option.value_exn then_branch' in
+            match peek_exn () with
+            | { node = Token.Else } ->
+                Int.incr pos;
+                block () >>= fun else_branch ->
+                Ok (Some (Statement.If { condition; then_branch; else_branch }))
+            | _ ->
+                Ok
+                  (Some
+                     (Statement.If
+                        { condition; then_branch; else_branch = None })))
+        | { node = _; line } ->
+            Error (Errors.UnterminatedStatement { line; expected = "{" }))
+    | { node = Token.LeftBrace } -> block ()
     | _ -> stmt (fun v -> Statement.Expression v)
   in
 

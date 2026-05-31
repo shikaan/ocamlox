@@ -97,4 +97,56 @@ let blocks =
              [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
        ]
 
-let () = run_test_tt_main (test_list [ variables; assignment; blocks ])
+let if_statement =
+  "if"
+  >::: [
+         ( "truthy condition executes then branch" >:: fun _ ->
+           assert_values "var x = 1; if true { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "falsy condition skips then branch" >:: fun _ ->
+           assert_values "var x = 1; if false { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "nil condition is falsy" >:: fun _ ->
+           assert_values "var x = 1; if nil { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "zero is truthy" >:: fun _ ->
+           assert_values "var x = 1; if 0 { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "if returns nil" >:: fun _ ->
+           assert_values "if true { 1; }" [ Value.Nil ] );
+         ( "if without else on falsy condition returns nil" >:: fun _ ->
+           assert_values "if false { 1; }" [ Value.Nil ] );
+         ( "truthy condition with else executes then branch" >:: fun _ ->
+           assert_values "var x; if true { x = 1; } else { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "falsy condition with else executes else branch" >:: fun _ ->
+           assert_values "var x; if false { x = 1; } else { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "variable as truthy condition" >:: fun _ ->
+           assert_values "var c = true; var x = 1; if c { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "variable as falsy condition" >:: fun _ ->
+           assert_values "var c = false; var x = 1; if c { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "expression as condition" >:: fun _ ->
+           assert_values "var x = 1; if x > 0 { x = 2; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 2.0 ] );
+         ( "then branch is scoped" >:: fun _ ->
+           assert_error "if true { var inner = 1; } inner;"
+             (Errors.UndefinedVariable { name = "inner"; line = 1 }) );
+         ( "else branch is scoped" >:: fun _ ->
+           assert_error "if false { 1; } else { var inner = 1; } inner;"
+             (Errors.UndefinedVariable { name = "inner"; line = 1 }) );
+         ( "nested if" >:: fun _ ->
+           assert_values "var x = 0; if true { if true { x = 1; } } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "nested if with outer false" >:: fun _ ->
+           assert_values "var x = 0; if false { if true { x = 1; } } x;"
+             [ Value.Nil; Value.Nil; Value.Number 0.0 ] );
+         ( "if can read outer variable" >:: fun _ ->
+           assert_values "var x = 5; var y = 0; if x > 3 { y = x; } y;"
+             [ Value.Nil; Value.Nil; Value.Nil; Value.Number 5.0 ] );
+       ]
+
+let () =
+  run_test_tt_main (test_list [ variables; assignment; blocks; if_statement ])
