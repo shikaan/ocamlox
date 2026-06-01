@@ -78,6 +78,18 @@ module UnaryOperator = struct
   let to_string = function Minus -> "-" | Bang -> "!"
 end
 
+module LogicalOperator = struct
+  type t = And | Or
+
+  let of_token (t : Token.t) =
+    match t.node with
+    | Token.And -> And
+    | Token.Or -> Or
+    | _ -> invalid_arg "LogicalOperator.of_token: not a logical operator token"
+
+  let to_string = function And -> "and" | Or -> "or"
+end
+
 type t = expr Located.t
 
 and expr =
@@ -88,6 +100,7 @@ and expr =
   | Variable of { name : string }
   | Assignment of { name : string; value : t }
   | Unary of { operator : UnaryOperator.t; right : t }
+  | Logical of { left: t; operator: LogicalOperator.t; right: t }
 
 let rec to_string { Located.node; _ } =
   match node with
@@ -97,6 +110,10 @@ let rec to_string { Located.node; _ } =
   | Binary { left; operator; right } ->
       Printf.sprintf "(%s %s %s)"
         (BinaryOperator.to_string operator)
+        (to_string left) (to_string right)
+  | Logical { left; operator; right } ->
+      Printf.sprintf "(%s %s %s)"
+        (LogicalOperator.to_string operator)
         (to_string left) (to_string right)
   | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
   | Literal { value } -> Literal.to_string value

@@ -18,7 +18,7 @@ let to_string e src =
   in
   match e with
   | UnexpectedToken { line; token } ->
-      Printf.sprintf "Unexpected charachter %c at\n%2d | %s" token line
+      Printf.sprintf "Unexpected character %c at\n%2d | %s" token line
         (get_srcline line)
   | UnterminatedString { line; partial } ->
       Printf.sprintf "Unterminated string %s at\n%2d | %s" partial line

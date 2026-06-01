@@ -757,6 +757,115 @@ let var_decl =
                    { line = 1; got = "EOF"; expected = ";" })) );
        ]
 
+let logical =
+  "logical"
+  >::: [
+         ( "and" >:: fun _ ->
+           assert_parse "true and false;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Logical
+                          {
+                            left = loc (Literal { value = Literal.True });
+                            operator = LogicalOperator.And;
+                            right = loc (Literal { value = Literal.False });
+                          }));
+                ]) );
+         ( "or" >:: fun _ ->
+           assert_parse "true or false;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Logical
+                          {
+                            left = loc (Literal { value = Literal.True });
+                            operator = LogicalOperator.Or;
+                            right = loc (Literal { value = Literal.False });
+                          }));
+                ]) );
+         ( "and binds tighter than or" >:: fun _ ->
+           assert_parse "true and false or true;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Logical
+                          {
+                            left =
+                              loc
+                                (Logical
+                                   {
+                                     left = loc (Literal { value = Literal.True });
+                                     operator = LogicalOperator.And;
+                                     right =
+                                       loc (Literal { value = Literal.False });
+                                   });
+                            operator = LogicalOperator.Or;
+                            right = loc (Literal { value = Literal.True });
+                          }));
+                ]) );
+         ( "or with and on right" >:: fun _ ->
+           assert_parse "true or false and true;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Logical
+                          {
+                            left = loc (Literal { value = Literal.True });
+                            operator = LogicalOperator.Or;
+                            right =
+                              loc
+                                (Logical
+                                   {
+                                     left =
+                                       loc (Literal { value = Literal.False });
+                                     operator = LogicalOperator.And;
+                                     right =
+                                       loc (Literal { value = Literal.True });
+                                   });
+                          }));
+                ]) );
+         ( "logical lower precedence than equality" >:: fun _ ->
+           assert_parse "1 == 1 and 2 == 2;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Logical
+                          {
+                            left =
+                              loc
+                                (Binary
+                                   {
+                                     left =
+                                       loc
+                                         (Literal { value = Literal.Number 1.0 });
+                                     operator = BinaryOperator.EqualEqual;
+                                     right =
+                                       loc
+                                         (Literal { value = Literal.Number 1.0 });
+                                   });
+                            operator = LogicalOperator.And;
+                            right =
+                              loc
+                                (Binary
+                                   {
+                                     left =
+                                       loc
+                                         (Literal { value = Literal.Number 2.0 });
+                                     operator = BinaryOperator.EqualEqual;
+                                     right =
+                                       loc
+                                         (Literal { value = Literal.Number 2.0 });
+                                   });
+                          }));
+                ]) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -772,4 +881,5 @@ let () =
          ternary;
          errors;
          var_decl;
+         logical;
        ])

@@ -78,8 +78,26 @@ let parse tokens =
         Ok Located.{ node = Ternary { left; mid; right }; line }
     | _ -> Ok left
   and comma () = binary ternary Token.[ Comma ]
+  and logic_and () =
+    comma () >>= fun left ->
+    match peek_exn () with
+    | { node = Token.And; line } ->
+        Int.incr pos;
+        comma () >>= fun right ->
+        let operator = LogicalOperator.And in
+        Ok Located.{ node = Expression.Logical { left; operator; right }; line }
+    | _ -> Ok left
+  and logic_or () =
+    logic_and () >>= fun left ->
+    match peek_exn () with
+    | { node = Token.Or; line } ->
+        Int.incr pos;
+        logic_and () >>= fun right ->
+        let operator = LogicalOperator.Or in
+        Ok Located.{ node = Expression.Logical { left; operator; right }; line }
+    | _ -> Ok left
   and assignment () =
-    comma () >>= fun expr ->
+    logic_or () >>= fun expr ->
     match peek_exn () with
     | { node = Token.Equal; line } -> (
         Int.incr pos;

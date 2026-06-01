@@ -7,7 +7,9 @@ A `lox` implementation from [Crafting Interpreters](https://craftinginterpreters
 
 ```
 expression  → assignment ;
-assignment  → IDENTIFIER "=" assignment | comma ;
+assignment  → IDENTIFIER "=" assignment | logic_or ;
+logic_or    → logic_and ( "or" logic_and )* ;
+logic_and   → comma ( "and" comma )* ;
 comma       → ternary ( "," ternary )*;
 ternary     → equality ("?" ternary ":" ternary)?; 
 equality    → comparison ( ( "!=" | "==" ) comparison )* ;

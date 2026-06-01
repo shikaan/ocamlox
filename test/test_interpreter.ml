@@ -148,5 +148,48 @@ let if_statement =
              [ Value.Nil; Value.Nil; Value.Nil; Value.Number 5.0 ] );
        ]
 
+let logical =
+  "logical"
+  >::: [
+         ( "true and true" >:: fun _ ->
+           assert_values "true and true;" [ Value.Boolean true ] );
+         ( "true and false" >:: fun _ ->
+           assert_values "true and false;" [ Value.Boolean false ] );
+         ( "false and true" >:: fun _ ->
+           assert_values "false and true;" [ Value.Boolean false ] );
+         ( "false and false" >:: fun _ ->
+           assert_values "false and false;" [ Value.Boolean false ] );
+         ( "true or true" >:: fun _ ->
+           assert_values "true or true;" [ Value.Boolean true ] );
+         ( "true or false" >:: fun _ ->
+           assert_values "true or false;" [ Value.Boolean true ] );
+         ( "false or true" >:: fun _ ->
+           assert_values "false or true;" [ Value.Boolean true ] );
+         ( "false or false" >:: fun _ ->
+           assert_values "false or false;" [ Value.Boolean false ] );
+         ( "and short-circuits on false left" >:: fun _ ->
+           assert_values "false and x;" [ Value.Boolean false ] );
+         ( "or short-circuits on true left" >:: fun _ ->
+           assert_values "true or x;" [ Value.Boolean true ] );
+         ( "nil is falsy for and" >:: fun _ ->
+           assert_values "nil and true;" [ Value.Boolean false ] );
+         ( "nil is falsy for or" >:: fun _ ->
+           assert_values "nil or true;" [ Value.Boolean true ] );
+         ( "zero is truthy for and" >:: fun _ ->
+           assert_values "0 and true;" [ Value.Boolean true ] );
+         ( "zero is truthy for or" >:: fun _ ->
+           assert_values "0 or false;" [ Value.Boolean true ] );
+         ( "and binds tighter than or" >:: fun _ ->
+           assert_values "false and false or true;"
+             [ Value.Boolean true ] );
+         ( "and used in if condition" >:: fun _ ->
+           assert_values "var x = 0; if true and true { x = 1; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+         ( "or used in if condition" >:: fun _ ->
+           assert_values "var x = 0; if false or true { x = 1; } x;"
+             [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
+       ]
+
 let () =
-  run_test_tt_main (test_list [ variables; assignment; blocks; if_statement ])
+  run_test_tt_main
+    (test_list [ variables; assignment; blocks; if_statement; logical ])

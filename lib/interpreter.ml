@@ -1,18 +1,18 @@
 open Base
 open Result
+open Expression
 
 let rec interpret (expr : Expression.t) env =
   let unary operator right line =
-    Result.(
-      interpret right env >>= fun right' ->
-      match operator with
-      | Expression.UnaryOperator.Bang ->
-          let banged = not (Value.is_truthy right') in
-          Ok (Value.Boolean banged)
-      | Expression.UnaryOperator.Minus -> (
-          match right' with
-          | Value.Number n -> Ok (Value.Number (-.n))
-          | _ -> Error (Errors.UnexpectedType { operator = "-"; line })))
+    interpret right env >>= fun right' ->
+    match operator with
+    | UnaryOperator.Bang ->
+        let banged = not (Value.is_truthy right') in
+        Ok (Value.Boolean banged)
+    | UnaryOperator.Minus -> (
+        match right' with
+        | Value.Number n -> Ok (Value.Number (-.n))
+        | _ -> Error (Errors.UnexpectedType { operator = "-"; line }))
   in
 
   let binary operator left right line =
@@ -28,36 +28,43 @@ let rec interpret (expr : Expression.t) env =
         | Number a, Number b -> Ok (Number (fn a b))
         | _ -> Error (Errors.UnexpectedType { operator; line }))
     in
-    Result.(
-      interpret left env >>= fun left' ->
-      interpret right env >>= fun right' ->
-      match operator with
-      | Expression.BinaryOperator.EqualEqual ->
-          Ok (Value.Boolean (Value.is_equal left' right'))
-      | Expression.BinaryOperator.BangEqual ->
-          Ok (Value.Boolean (not (Value.is_equal left' right')))
-      | Expression.BinaryOperator.Comma -> Ok right'
-      | Expression.BinaryOperator.Greater -> cmp left' right' Float.( > ) ">"
-      | Expression.BinaryOperator.GreaterEqual ->
-          cmp left' right' Float.( >= ) ">="
-      | Expression.BinaryOperator.Less -> cmp left' right' Float.( < ) "<"
-      | Expression.BinaryOperator.LessEqual ->
-          cmp left' right' Float.( <= ) "<="
-      | Expression.BinaryOperator.Plus -> (
-          Value.(
-            match (left', right') with
-            | Number a, Number b -> Ok (Number (a +. b))
-            | String a, String b -> Ok (String (a ^ b))
-            | _ -> Error (Errors.UnexpectedType { operator = "+"; line })))
-      | Expression.BinaryOperator.Minus -> math left' right' Float.( - ) "-"
-      | Expression.BinaryOperator.Star -> math left' right' Float.( * ) "*"
-      | Expression.BinaryOperator.Slash -> math left' right' Float.( / ) "/")
+    interpret left env >>= fun left' ->
+    interpret right env >>= fun right' ->
+    match operator with
+    | BinaryOperator.EqualEqual ->
+        Ok (Value.Boolean (Value.is_equal left' right'))
+    | BinaryOperator.BangEqual ->
+        Ok (Value.Boolean (not (Value.is_equal left' right')))
+    | BinaryOperator.Comma -> Ok right'
+    | BinaryOperator.Greater -> cmp left' right' Float.( > ) ">"
+    | BinaryOperator.GreaterEqual -> cmp left' right' Float.( >= ) ">="
+    | BinaryOperator.Less -> cmp left' right' Float.( < ) "<"
+    | BinaryOperator.LessEqual -> cmp left' right' Float.( <= ) "<="
+    | BinaryOperator.Plus -> (
+        Value.(
+          match (left', right') with
+          | Number a, Number b -> Ok (Number (a +. b))
+          | String a, String b -> Ok (String (a ^ b))
+          | _ -> Error (Errors.UnexpectedType { operator = "+"; line })))
+    | BinaryOperator.Minus -> math left' right' Float.( - ) "-"
+    | BinaryOperator.Star -> math left' right' Float.( * ) "*"
+    | BinaryOperator.Slash -> math left' right' Float.( / ) "/"
   in
 
   let ternary left mid right =
-    Result.(
-      interpret left env >>= fun left' ->
-      if Value.is_truthy left' then interpret mid env else interpret right env)
+    interpret left env >>= fun left' ->
+    if Value.is_truthy left' then interpret mid env else interpret right env
+  in
+
+  let logical operator left right line =
+    interpret left env >>= fun left' ->
+    match operator with
+    | LogicalOperator.And when not (Value.is_truthy left') ->
+        Ok (Value.Boolean false)
+    | LogicalOperator.Or when Value.is_truthy left' -> Ok (Value.Boolean true)
+    | _ ->
+        interpret right env >>= fun right' ->
+        Ok (Value.Boolean (Value.is_truthy right'))
   in
 
   match expr.node with
@@ -71,6 +78,8 @@ let rec interpret (expr : Expression.t) env =
   | Expression.Variable { name } -> Environment.get env name expr.line
   | Expression.Binary { operator; left; right } ->
       binary operator left right expr.line
+  | Expression.Logical { operator; left; right } ->
+      logical operator left right expr.line
 
 let rec execute env statements =
   let rec execute_one = function
