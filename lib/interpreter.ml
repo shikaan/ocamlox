@@ -97,10 +97,18 @@ let rec execute env statements =
         execute inner statements' >>= fun _ -> Ok Value.Nil
     | Statement.If { condition; then_branch; else_branch } -> (
         interpret condition env >>= fun cond ->
-        if Value.is_truthy cond then execute_one then_branch
+        if Value.is_truthy cond then execute_one (Statement.Block then_branch)
         else
           match else_branch with
-          | Some statement -> execute_one statement
+          | Some statement -> execute_one (Statement.Block statement)
           | None -> Ok Value.Nil)
+    | Statement.For { condition; body } ->
+        let rec loop () =
+          interpret condition env >>= fun cond ->
+          if Value.is_truthy cond then
+            execute_one (Statement.Block body) >>= fun _ -> loop ()
+          else Ok Value.Nil
+        in
+        loop ()
   in
   List.map statements ~f:execute_one |> Result.all

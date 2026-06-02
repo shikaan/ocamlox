@@ -1,11 +1,13 @@
 open Base
 
-type t =
+type block = t list
+and t =
   | Expression of Expression.t
   | Print of Expression.t
   | Var of (string * Expression.t)
-  | Block of t list
-  | If of { condition : Expression.t; then_branch : t; else_branch : t option }
+  | Block of block
+  | If of { condition : Expression.t; then_branch : block; else_branch : block option }
+  | For of { condition: Expression.t; body: block }
 
 let rec to_string = function
   | Expression e -> Expression.to_string e
@@ -19,7 +21,8 @@ let rec to_string = function
       let else_str =
         match else_branch with
         | None -> ""
-        | Some s -> " else " ^ to_string s
+        | Some s -> " else " ^ to_string (Block s)
       in
       Printf.sprintf "if %s %s%s" (Expression.to_string condition)
-        (to_string then_branch) else_str
+        (to_string (Block then_branch)) else_str
+  | For { condition; body } -> ""

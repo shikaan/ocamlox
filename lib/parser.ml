@@ -141,13 +141,14 @@ let parse tokens =
           | { node = _; line } ->
               Error (UnterminatedStatement { line; expected = ";" }))
     in
-    let block () =
+
+    let statements () =
       Int.incr pos;
       let rec loop statements =
         match peek_exn () with
         | { node = Token.RightBrace } ->
             Int.incr pos;
-            Ok (Some (Statement.Block (List.rev statements)))
+            Ok (List.rev statements)
         | { node = n; line } -> (
             declaration () >>= function
             | Some statement -> loop (statement :: statements)
@@ -155,30 +156,45 @@ let parse tokens =
       in
       loop []
     in
+
+    let _if () =
+      Int.incr pos;
+      expression () >>= fun condition ->
+      match peek_exn () with
+      | { node = Token.LeftBrace } -> (
+          statements () >>= fun then_branch ->
+          match peek_exn () with
+          | { node = Token.Else } ->
+              Int.incr pos;
+              statements () >>= fun else_branch' ->
+              let else_branch = Some else_branch' in
+              Ok (Some (Statement.If { condition; then_branch; else_branch }))
+          | _ ->
+              let else_branch = None in
+              Ok (Some (Statement.If { condition; then_branch; else_branch })))
+      | { node = _; line } ->
+          Error (Errors.UnterminatedStatement { line; expected = "{" })
+    in
+
+    let _for () =
+      Int.incr pos;
+      expression () >>= fun condition ->
+      match peek_exn () with
+      | { node = Token.LeftBrace } ->
+          statements () >>= fun body ->
+          Ok (Some (Statement.For { condition; body }))
+      | { node = _; line } ->
+          Error (Errors.UnterminatedStatement { line; expected = "{" })
+    in
+
     match peek_exn () with
     | { node = Token.Print } ->
         Int.incr pos;
         stmt (fun v -> Statement.Print v)
-    | { node = Token.If } -> (
-        Int.incr pos;
-        expression () >>= fun condition ->
-        match peek_exn () with
-        | { node = Token.LeftBrace } -> (
-            block () >>= fun then_branch' ->
-            let then_branch = Option.value_exn then_branch' in
-            match peek_exn () with
-            | { node = Token.Else } ->
-                Int.incr pos;
-                block () >>= fun else_branch ->
-                Ok (Some (Statement.If { condition; then_branch; else_branch }))
-            | _ ->
-                Ok
-                  (Some
-                     (Statement.If
-                        { condition; then_branch; else_branch = None })))
-        | { node = _; line } ->
-            Error (Errors.UnterminatedStatement { line; expected = "{" }))
-    | { node = Token.LeftBrace } -> block ()
+    | { node = Token.If } -> _if ()
+    | { node = Token.For } -> _for ()
+    | { node = Token.LeftBrace } ->
+        statements () >>= fun block -> Ok (Some (Statement.Block block))
     | _ -> stmt (fun v -> Statement.Expression v)
   in
 

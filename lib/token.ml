@@ -1,4 +1,5 @@
 type t = kind Located.t
+
 and kind =
   | LeftParen
   | RightParen
@@ -6,6 +7,7 @@ and kind =
   | RightBrace
   | Comma
   | Dot
+  | Range
   | Minus
   | Plus
   | Semicolon
@@ -31,6 +33,7 @@ and kind =
   | Fun
   | For
   | If
+  | In
   | Nil
   | Or
   | Print
@@ -39,7 +42,6 @@ and kind =
   | This
   | True
   | Var
-  | While
   | EOF
 
 let equal (a : kind) (b : kind) = a = b
@@ -81,9 +83,9 @@ let to_string = function
   | This -> "this"
   | True -> "true"
   | Var -> "var"
-  | While -> "while"
   | EOF -> "EOF"
   | Identifier s -> s
   | String s -> "\"" ^ s ^ "\""
   | Number n -> string_of_float n
-
+  | Range -> ".."
+  | In -> "in"

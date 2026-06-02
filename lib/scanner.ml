@@ -1,4 +1,5 @@
 open Base
+open Result
 
 let is_word_start_char c = Char.(is_alpha c || equal '_' c)
 let is_word_char c = is_word_start_char c || Char.is_digit c
@@ -88,7 +89,6 @@ let scan src =
     | Some '{' -> Ok (tok Token.LeftBrace)
     | Some '}' -> Ok (tok Token.RightBrace)
     | Some ',' -> Ok (tok Token.Comma)
-    | Some '.' -> Ok (tok Token.Dot)
     | Some '-' -> Ok (tok Token.Minus)
     | Some '+' -> Ok (tok Token.Plus)
     | Some ';' -> Ok (tok Token.Semicolon)
@@ -96,6 +96,7 @@ let scan src =
     | Some '?' -> Ok (tok Token.QuestionMark)
     | Some ':' -> Ok (tok Token.Colon)
     | Some '!' -> Ok (twochar_op '=' Token.BangEqual Token.Bang)
+    | Some '.' -> Ok (twochar_op '.' Token.Range Token.Dot)
     | Some '=' -> Ok (twochar_op '=' Token.EqualEqual Token.Equal)
     | Some '<' -> Ok (twochar_op '=' Token.LessEqual Token.Less)
     | Some '>' -> Ok (twochar_op '=' Token.GreaterEqual Token.Greater)
@@ -121,17 +122,16 @@ let scan src =
         | "this" -> Ok (tok Token.This)
         | "true" -> Ok (tok Token.True)
         | "var" -> Ok (tok Token.Var)
-        | "while" -> Ok (tok Token.While)
+        | "in" -> Ok (tok Token.In)
         | s -> Ok (tok (Token.Identifier s)))
     | Some c -> Error (Errors.UnexpectedToken { line = !line; token = c })
   in
 
   let rec loop tokens =
-    Result.(
-      scan_token () >>= function
-      | None -> loop tokens (* keep going *)
-      | Some { node = Token.EOF; line } ->
-          Ok (List.rev (Located.{ node = Token.EOF; line } :: tokens))
-      | Some token -> loop (token :: tokens))
+    scan_token () >>= function
+    | None -> loop tokens (* keep going *)
+    | Some { node = Token.EOF; line } ->
+        Ok (List.rev (Located.{ node = Token.EOF; line } :: tokens))
+    | Some token -> loop (token :: tokens)
   in
   loop []

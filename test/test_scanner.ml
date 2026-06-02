@@ -178,7 +178,6 @@ let keywords =
          ("this" >:: fun _ -> assert_scan "this" (Ok [ This; EOF ]));
          ("true" >:: fun _ -> assert_scan "true" (Ok [ True; EOF ]));
          ("var" >:: fun _ -> assert_scan "var" (Ok [ Var; EOF ]));
-         ("while" >:: fun _ -> assert_scan "while" (Ok [ While; EOF ]));
          ( "identifier" >:: fun _ ->
            assert_scan "foo" (Ok [ Identifier "foo"; EOF ]) );
          ( "identifier with underscore" >:: fun _ ->
