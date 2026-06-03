@@ -88,7 +88,7 @@ let rec interpret (expr : Expression.t) env =
       logical operator left right expr.line
 
 let rec execute env statements =
-  let rec execute_one = function
+  let rec execute_one env = function
     | Statement.Print expr ->
         interpret expr env >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
@@ -103,18 +103,37 @@ let rec execute env statements =
         execute inner statements' >>= fun _ -> Ok Value.Nil
     | Statement.If { condition; then_branch; else_branch } -> (
         interpret condition env >>= fun cond ->
-        if Value.is_truthy cond then execute_one (Statement.Block then_branch)
+        if Value.is_truthy cond then
+          execute_one env (Statement.Block then_branch)
         else
           match else_branch with
-          | Some statement -> execute_one (Statement.Block statement)
+          | Some statement -> execute_one env (Statement.Block statement)
           | None -> Ok Value.Nil)
     | Statement.For { condition; body } ->
         let rec loop () =
           interpret condition env >>= fun cond ->
           if Value.is_truthy cond then
-            execute_one (Statement.Block body) >>= fun _ -> loop ()
+            execute_one env (Statement.Block body) >>= fun _ -> loop ()
           else Ok Value.Nil
         in
         loop ()
+    | Statement.ForRange { var; range; body } -> (
+        let inner = Environment.create ~parent:env () in
+        interpret range inner >>= fun value ->
+        match Value.to_range value with
+        | Some (a, b) ->
+            let step = if Float.(a <= b) then 1. else -1. in
+            let continue i = if Float.(a <= b) then Float.(i <= b) else Float.(i >= b) in
+            let rec loop i =
+              if not (continue i) then Ok Value.Nil
+              else begin
+                Environment.set inner var (Value.Number i);
+                execute_one inner (Statement.Block body) >>= fun _ ->
+                loop Float.(i + step)
+              end
+            in
+            loop a
+        | None ->
+            Error (Errors.UnexpectedType { operator = ".."; line = range.line }))
   in
-  List.map statements ~f:execute_one |> Result.all
+  List.map statements ~f:(execute_one env) |> Result.all

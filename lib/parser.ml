@@ -179,13 +179,32 @@ let parse tokens =
 
     let _for () =
       Int.incr pos;
-      expression () >>= fun condition ->
       match peek_exn () with
-      | { node = Token.LeftBrace } ->
-          statements () >>= fun body ->
-          Ok (Some (Statement.For { condition; body }))
-      | { node = _; line } ->
-          Error (Errors.UnterminatedStatement { line; expected = "{" })
+      | { node = Token.Var } -> (
+          Int.incr pos;
+          match peek_exn () with
+          | { node = Token.Identifier var } -> (
+              Int.incr pos;
+              expect_exn Token.In >>= fun _ ->
+              range () >>= fun range ->
+              match peek_exn () with
+              | { node = Token.LeftBrace } ->
+                  statements () >>= fun body ->
+                  Ok (Some (Statement.ForRange { var; range; body }))
+              | { node = _; line } ->
+                  Error (Errors.UnterminatedStatement { line; expected = "{" }))
+          | { node = _; line } ->
+              Error
+                (Errors.UnterminatedStatement
+                   { line; expected = "loop variable" }))
+      | _ -> (
+          expression () >>= fun condition ->
+          match peek_exn () with
+          | { node = Token.LeftBrace } ->
+              statements () >>= fun body ->
+              Ok (Some (Statement.For { condition; body }))
+          | { node = _; line } ->
+              Error (Errors.UnterminatedStatement { line; expected = "{" }))
     in
 
     match peek_exn () with

@@ -167,6 +167,7 @@ let keywords =
          ("else" >:: fun _ -> assert_scan "else" (Ok [ Else; EOF ]));
          ("false" >:: fun _ -> assert_scan "false" (Ok [ False; EOF ]));
          ("for" >:: fun _ -> assert_scan "for" (Ok [ For; EOF ]));
+         ("in" >:: fun _ -> assert_scan "in" (Ok [ In; EOF ]));
          ("fn" >:: fun _ -> assert_scan "fn" (Ok [ Fun; EOF ]));
          ("if" >:: fun _ -> assert_scan "if" (Ok [ If; EOF ]));
          ("nil" >:: fun _ -> assert_scan "nil" (Ok [ Nil; EOF ]));
@@ -183,6 +184,40 @@ let keywords =
            assert_scan "foo_bar" (Ok [ Identifier "foo_bar"; EOF ]) );
          ( "keyword prefix is identifier" >:: fun _ ->
            assert_scan "andmore" (Ok [ Identifier "andmore"; EOF ]) );
+       ]
+
+let for_loop =
+  "for loop"
+  >::: [
+         ( "ascending range header" >:: fun _ ->
+           assert_scan "for var i in 1..2"
+             (Ok
+                [
+                  For;
+                  Var;
+                  Identifier "i";
+                  In;
+                  Number 1.;
+                  Range;
+                  Number 2.;
+                  EOF;
+                ]) );
+         ( "descending range header" >:: fun _ ->
+           assert_scan "for var i in 10..4"
+             (Ok
+                [
+                  For;
+                  Var;
+                  Identifier "i";
+                  In;
+                  Number 10.;
+                  Range;
+                  Number 4.;
+                  EOF;
+                ]) );
+         ( "bare number header" >:: fun _ ->
+           assert_scan "for var i in 5"
+             (Ok [ For; Var; Identifier "i"; In; Number 5.; EOF ]) );
        ]
 
 let assert_scan_lines (src : string) expected =
@@ -243,5 +278,6 @@ let () =
          strings;
          numbers;
          keywords;
+         for_loop;
          line_numbers;
        ])

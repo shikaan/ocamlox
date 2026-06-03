@@ -866,6 +866,132 @@ let logical =
                 ]) );
        ]
 
+let range =
+  "range"
+  >::: [
+         ( "literal endpoints" >:: fun _ ->
+           assert_parse "1..2;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Binary
+                          {
+                            left = loc (Literal { value = Literal.Number 1.0 });
+                            operator = BinaryOperator.Range;
+                            right = loc (Literal { value = Literal.Number 2.0 });
+                          }));
+                ]) );
+         ( "lower precedence than term" >:: fun _ ->
+           assert_parse "1 + 2 .. 3 + 4;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Binary
+                          {
+                            left =
+                              loc
+                                (Binary
+                                   {
+                                     left =
+                                       loc
+                                         (Literal { value = Literal.Number 1.0 });
+                                     operator = BinaryOperator.Plus;
+                                     right =
+                                       loc
+                                         (Literal { value = Literal.Number 2.0 });
+                                   });
+                            operator = BinaryOperator.Range;
+                            right =
+                              loc
+                                (Binary
+                                   {
+                                     left =
+                                       loc
+                                         (Literal { value = Literal.Number 3.0 });
+                                     operator = BinaryOperator.Plus;
+                                     right =
+                                       loc
+                                         (Literal { value = Literal.Number 4.0 });
+                                   });
+                          }));
+                ]) );
+       ]
+
+let for_loop =
+  "for"
+  >::: [
+         ( "range" >:: fun _ ->
+           assert_parse "for var i in 1..2 { print i; }"
+             (Ok
+                [
+                  Statement.ForRange
+                    {
+                      var = "i";
+                      range =
+                        loc
+                          (Binary
+                             {
+                               left = loc (Literal { value = Literal.Number 1.0 });
+                               operator = BinaryOperator.Range;
+                               right =
+                                 loc (Literal { value = Literal.Number 2.0 });
+                             });
+                      body = [ Statement.Print (loc (Variable { name = "i" })) ];
+                    };
+                ]) );
+         ( "descending range" >:: fun _ ->
+           assert_parse "for var i in 10..4 { print i; }"
+             (Ok
+                [
+                  Statement.ForRange
+                    {
+                      var = "i";
+                      range =
+                        loc
+                          (Binary
+                             {
+                               left =
+                                 loc (Literal { value = Literal.Number 10.0 });
+                               operator = BinaryOperator.Range;
+                               right =
+                                 loc (Literal { value = Literal.Number 4.0 });
+                             });
+                      body = [ Statement.Print (loc (Variable { name = "i" })) ];
+                    };
+                ]) );
+         ( "bare number iterates once" >:: fun _ ->
+           assert_parse "for var i in 5 { print i; }"
+             (Ok
+                [
+                  Statement.ForRange
+                    {
+                      var = "i";
+                      range = loc (Literal { value = Literal.Number 5.0 });
+                      body = [ Statement.Print (loc (Variable { name = "i" })) ];
+                    };
+                ]) );
+         ( "condition form" >:: fun _ ->
+           assert_parse "for true { print 1; }"
+             (Ok
+                [
+                  Statement.For
+                    {
+                      condition = loc (Literal { value = Literal.True });
+                      body =
+                        [
+                          Statement.Print
+                            (loc (Literal { value = Literal.Number 1.0 }));
+                        ];
+                    };
+                ]) );
+         ( "missing body brace" >:: fun _ ->
+           assert_parse "for var i in 1..2"
+             (Error
+                (Errors.UnterminatedStatement { line = 1; expected = "{" })) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -879,6 +1005,8 @@ let () =
          grouping;
          precedence;
          ternary;
+         range;
+         for_loop;
          errors;
          var_decl;
          logical;

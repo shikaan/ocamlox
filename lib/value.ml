@@ -22,6 +22,13 @@ let to_string = function
   | Range (start, finish) ->
       Float.("Range(" ^ to_string start ^ ", " ^ to_string finish ^ ")")
 
+(** A value is iterable when it can bound a [for ... in] loop: a [Range]
+    iterates over its endpoints, a bare [Number] runs a single iteration. *)
+let to_range = function
+  | Range (a, b) -> Some (a, b)
+  | Number n -> Some (n, n)
+  | _ -> None
+
 let is_truthy = function Boolean b -> b | Nil -> false | _ -> true
 
 let is_equal a b =
