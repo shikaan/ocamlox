@@ -1,6 +1,11 @@
 open Base
 
-type t = Nil | Boolean of bool | Number of float | String of string
+type t =
+  | Nil
+  | Boolean of bool
+  | Number of float
+  | String of string
+  | Range of float * float
 
 let of_literal = function
   | Expression.Literal.String s -> String s
@@ -14,6 +19,8 @@ let to_string = function
   | Boolean t -> Bool.to_string t
   | Number n -> Float.to_string n
   | String s -> "\"" ^ s ^ "\""
+  | Range (start, finish) ->
+      Float.("Range(" ^ to_string start ^ ", " ^ to_string finish ^ ")")
 
 let is_truthy = function Boolean b -> b | Nil -> false | _ -> true
 
@@ -28,4 +35,7 @@ let is_equal a b =
   | Number a, Number b -> Float.( = ) a b
   | Number a, _ -> false
   | _, Number a -> false
+  | Range (a, b), Range (c, d) -> Float.(a = c && b = d)
+  | Range (a, b), _ -> false
+  | _, Range (a, b) -> false
   | String a, String b -> String.( = ) a b

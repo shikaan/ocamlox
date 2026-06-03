@@ -9,7 +9,10 @@ let scan src =
   let line = ref 1 in
   let pos = ref 0 in
 
-  let peek () = if !pos < String.length src then Some src.[!pos] else None in
+  let peek ?(delta = 0) () =
+    let pos = !pos + delta in
+    if pos < String.length src then Some src.[pos] else None
+  in
   let read () = Option.map (peek ()) ~f:(fun c -> Int.incr pos; c) in
   let tok t : Token.t option = Some { node = t; line = !line } in
 
@@ -52,23 +55,32 @@ let scan src =
 
     let number last_char =
       let buf = Buffer.create 8 in
-      let rec loop prev_char =
-        Buffer.add_char buf prev_char;
-        match peek () with
-        | Some c when is_digit_char c -> Int.incr pos; loop c
-        | Some _ | None -> (
-            match Float.of_string_opt (Buffer.contents buf) with
-            | Some n -> (
-                match peek () with
-                | Some c when is_word_char c ->
-                    Error (Errors.UnexpectedToken { line = !line; token = c })
-                | _ -> Ok (tok (Token.Number n)))
-            | None ->
-                Error
-                  (Errors.InvalidNumber
-                     { line = !line; partial = Buffer.contents buf }))
+      Buffer.add_char buf last_char;
+
+      let to_number () =
+        match Float.of_string_opt (Buffer.contents buf) with
+        | Some n -> (
+            match peek () with
+            | Some c when is_word_char c ->
+                Error (Errors.UnexpectedToken { line = !line; token = c })
+            | _ -> Ok (tok (Token.Number n)))
+        | None ->
+            Error
+              (Errors.InvalidNumber
+                 { line = !line; partial = Buffer.contents buf })
       in
-      loop last_char
+
+      let rec loop () =
+        match peek () with
+        | Some c when Char.is_digit c ->
+            Buffer.add_char buf c; Int.incr pos; loop ()
+        | Some '.' -> (
+            match peek ~delta:1 () with
+            | Some '.' -> to_number ()
+            | _ -> Buffer.add_char buf '.'; Int.incr pos; loop ())
+        | Some _ | None -> to_number ()
+      in
+      loop ()
     in
 
     let word last_char =

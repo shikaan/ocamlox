@@ -67,8 +67,9 @@ let parse tokens =
   and comparison () =
     binary term Token.[ Greater; GreaterEqual; Less; LessEqual ]
   and equality () = binary comparison Token.[ BangEqual; EqualEqual ]
+  and range () = binary equality Token.[ Range ]
   and ternary () =
-    equality () >>= fun left ->
+    range () >>= fun left ->
     match peek_exn () with
     | { node = Token.QuestionMark; line } ->
         Int.incr pos;

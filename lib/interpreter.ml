@@ -49,6 +49,12 @@ let rec interpret (expr : Expression.t) env =
     | BinaryOperator.Minus -> math left' right' Float.( - ) "-"
     | BinaryOperator.Star -> math left' right' Float.( * ) "*"
     | BinaryOperator.Slash -> math left' right' Float.( / ) "/"
+    | BinaryOperator.Range -> (
+        let operator = BinaryOperator.to_string BinaryOperator.Range in
+        Value.(
+          match (left', right') with
+          | Number a, Number b -> Ok (Range (a, b))
+          | _ -> Error (Errors.UnexpectedType { operator; line })))
   in
 
   let ternary left mid right =

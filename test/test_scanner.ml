@@ -9,9 +9,7 @@ let assert_scan (src : string) expected =
     | Ok l -> List.fold_left (fun a i -> a ^ to_string i ^ ", ") "[" l ^ "]"
     | Error e -> Errors.to_string e src
   in
-  let result =
-    Scanner.scan src |> Result.map (List.map (fun t -> t.node))
-  in
+  let result = Scanner.scan src |> Result.map (List.map (fun t -> t.node)) in
   assert_equal ~printer:print expected result
 
 let single_char =
@@ -27,7 +25,8 @@ let single_char =
          ("plus" >:: fun _ -> assert_scan "+" (Ok [ Plus; EOF ]));
          ("semicolon" >:: fun _ -> assert_scan ";" (Ok [ Semicolon; EOF ]));
          ("star" >:: fun _ -> assert_scan "*" (Ok [ Star; EOF ]));
-         ("question mark" >:: fun _ -> assert_scan "?" (Ok [ QuestionMark; EOF ]));
+         ( "question mark" >:: fun _ ->
+           assert_scan "?" (Ok [ QuestionMark; EOF ]) );
          ("colon" >:: fun _ -> assert_scan ":" (Ok [ Colon; EOF ]));
        ]
 
@@ -64,6 +63,7 @@ let operators =
          ("greater" >:: fun _ -> assert_scan ">" (Ok [ Greater; EOF ]));
          ( "greater equal" >:: fun _ ->
            assert_scan ">=" (Ok [ GreaterEqual; EOF ]) );
+         ("range" >:: fun _ -> assert_scan ".." (Ok [ Range; EOF ]));
        ]
 
 let newlines =
@@ -139,12 +139,11 @@ let numbers =
            assert_scan "+42" (Ok [ Plus; Number 42.0; EOF ]) );
          ( "positive float" >:: fun _ ->
            assert_scan "+2.5" (Ok [ Plus; Number 2.5; EOF ]) );
+         ( "range operator" >:: fun _ ->
+           assert_scan "2..5" (Ok [ Number 2.; Range; Number 5.; EOF ]) );
          ( "invalid number" >:: fun _ ->
            assert_scan "1.2.3"
              (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3" })) );
-         ( "double dot" >:: fun _ ->
-           assert_scan "1..2"
-             (Error (Errors.InvalidNumber { line = 1; partial = "1..2" })) );
          ( "many dots" >:: fun _ ->
            assert_scan "1.2.3.4"
              (Error (Errors.InvalidNumber { line = 1; partial = "1.2.3.4" })) );
@@ -204,37 +203,31 @@ let line_numbers =
   >::: [
          ( "single token on line 1" >:: fun _ ->
            assert_scan_lines "("
-             (Ok
-                [
-                  { node =LeftParen; line = 1 }; { node = EOF; line= 1 };
-                ]) );
+             (Ok [ { node = LeftParen; line = 1 }; { node = EOF; line = 1 } ])
+         );
          ( "token on line 2" >:: fun _ ->
            assert_scan_lines "\n("
-             (Ok
-                [
-                  { node =LeftParen; line = 2 }; { node = EOF; line= 2 };
-                ]) );
+             (Ok [ { node = LeftParen; line = 2 }; { node = EOF; line = 2 } ])
+         );
          ( "tokens across lines" >:: fun _ ->
            assert_scan_lines "(\n)"
              (Ok
                 [
-                  { node =LeftParen; line = 1 };
+                  { node = LeftParen; line = 1 };
                   { node = RightParen; line = 2 };
-                  { node = EOF; line= 2 };
+                  { node = EOF; line = 2 };
                 ]) );
          ( "multiline string token tracks opening line" >:: fun _ ->
            assert_scan_lines "\"foo\nbar\""
              (Ok
                 [
-                  { node =String "foo\nbar"; line = 1 };
-                  { node = EOF; line= 2 };
+                  { node = String "foo\nbar"; line = 1 };
+                  { node = EOF; line = 2 };
                 ]) );
          ( "token after comment retains correct line" >:: fun _ ->
            assert_scan_lines "// comment\n("
-             (Ok
-                [
-                  { node =LeftParen; line = 2 }; { node = EOF; line= 2 };
-                ]) );
+             (Ok [ { node = LeftParen; line = 2 }; { node = EOF; line = 2 } ])
+         );
        ]
 
 let () =
