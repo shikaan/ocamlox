@@ -78,13 +78,12 @@ let parse tokens =
         ternary () >>= fun right ->
         Ok Located.{ node = Ternary { left; mid; right }; line }
     | _ -> Ok left
-  and comma () = binary ternary Token.[ Comma ]
   and logic_and () =
-    comma () >>= fun left ->
+    ternary () >>= fun left ->
     match peek_exn () with
     | { node = Token.And; line } ->
         Int.incr pos;
-        comma () >>= fun right ->
+        ternary () >>= fun right ->
         let operator = LogicalOperator.And in
         Ok Located.{ node = Expression.Logical { left; operator; right }; line }
     | _ -> Ok left
@@ -108,7 +107,8 @@ let parse tokens =
             Ok Located.{ node = Expression.Assignment { name; value }; line }
         | _ -> Error (InvalidAssignment { line }))
     | _ -> Ok expr
-  and expression () = assignment () in
+  and comma () = binary assignment Token.[ Comma ]
+  and expression () = comma () in
 
   let rec declaration () =
     let nil line = Located.{ line; node = Literal { value = Literal.Nil } } in

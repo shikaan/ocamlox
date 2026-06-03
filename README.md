@@ -7,11 +7,11 @@ A `lox` implementation from
 ## Grammar
 
 ```
-expression  →  assignment ;
+expression  →  comma ;
+comma       →  assignment ( "," assignment )* ;
 assignment  →  IDENTIFIER "=" assignment | logic_or ;
 logic_or    →  logic_and ( "or" logic_and )* ;
-logic_and   →  comma ( "and" comma )* ;
-comma       →  ternary ( "," ternary )*;
+logic_and   →  ternary ( "and" ternary )* ;
 ternary     →  range ("?" ternary ":" ternary)? ;
 range       →  equality (".." equality)? ;
 equality    →  comparison ( ( "!=" | "==" ) comparison )* ;

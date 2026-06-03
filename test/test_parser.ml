@@ -477,6 +477,27 @@ let precedence =
                             right = loc (Literal { value = Literal.Number 1. });
                           }));
                 ]) );
+         ( "comma is looser than assignment" >:: fun _ ->
+           assert_parse "x = 1, 2;"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Binary
+                          {
+                            left =
+                              loc
+                                (Assignment
+                                   {
+                                     name = "x";
+                                     value =
+                                       loc
+                                         (Literal { value = Literal.Number 1. });
+                                   });
+                            operator = BinaryOperator.Comma;
+                            right = loc (Literal { value = Literal.Number 2. });
+                          }));
+                ]) );
        ]
 
 let ternary =
