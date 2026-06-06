@@ -10,6 +10,7 @@ type t =
   | UndefinedVariable of { line : int; name : string }
   | InvalidAssignment of { line : int }
   | TooManyArguments of { line : int }
+  | NotCallable of { line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -42,4 +43,8 @@ let to_string e src =
   | InvalidAssignment { line } ->
       Printf.sprintf "Invalid assignent at\n%2d | %s" line (get_srcline line)
   | TooManyArguments { line } ->
-      Printf.sprintf "Calls cannot have more than 255 arguments at\n%2d | %s" line (get_srcline line)
+      Printf.sprintf "Calls cannot have more than 255 arguments at\n%2d | %s"
+        line (get_srcline line)
+  | NotCallable { line } ->
+      Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s"
+        line (get_srcline line)

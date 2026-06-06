@@ -6,6 +6,7 @@ type t =
   | Number of float
   | String of string
   | Range of float * float
+  | Builtin of (t list -> t)
 
 let of_literal = function
   | Expression.Literal.String s -> String s
@@ -21,9 +22,8 @@ let to_string = function
   | String s -> "\"" ^ s ^ "\""
   | Range (start, finish) ->
       Float.("Range(" ^ to_string start ^ ", " ^ to_string finish ^ ")")
+  | Builtin _ -> "<builtin>"
 
-(** A value is iterable when it can bound a [for ... in] loop: a [Range]
-    iterates over its endpoints, a bare [Number] runs a single iteration. *)
 let to_range = function
   | Range (a, b) -> Some (a, b)
   | Number n -> Some (n, n)
@@ -45,4 +45,7 @@ let is_equal a b =
   | Range (a, b), Range (c, d) -> Float.(a = c && b = d)
   | Range (a, b), _ -> false
   | _, Range (a, b) -> false
+  | Builtin a, Builtin b -> Stdlib.( == ) a b
+  | Builtin _, _ -> false
+  | _, Builtin _ -> false
   | String a, String b -> String.( = ) a b

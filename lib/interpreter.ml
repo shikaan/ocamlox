@@ -2,9 +2,9 @@ open Base
 open Result
 open Expression
 
-let rec interpret (expr : Expression.t) env =
+let rec interpret (env : Environment.t) (expr : Expression.t) =
   let unary operator right line =
-    interpret right env >>= fun right' ->
+    interpret env right >>= fun right' ->
     match operator with
     | UnaryOperator.Bang ->
         let banged = not (Value.is_truthy right') in
@@ -28,8 +28,8 @@ let rec interpret (expr : Expression.t) env =
         | Number a, Number b -> Ok (Number (fn a b))
         | _ -> Error (Errors.UnexpectedType { operator; line }))
     in
-    interpret left env >>= fun left' ->
-    interpret right env >>= fun right' ->
+    interpret env left >>= fun left' ->
+    interpret env right >>= fun right' ->
     match operator with
     | BinaryOperator.EqualEqual ->
         Ok (Value.Boolean (Value.is_equal left' right'))
@@ -58,54 +58,59 @@ let rec interpret (expr : Expression.t) env =
   in
 
   let ternary left mid right =
-    interpret left env >>= fun left' ->
-    if Value.is_truthy left' then interpret mid env else interpret right env
+    interpret env left >>= fun left' ->
+    if Value.is_truthy left' then interpret env mid else interpret env right
   in
 
   let logical operator left right line =
-    interpret left env >>= fun left' ->
+    interpret env left >>= fun left' ->
     match operator with
     | LogicalOperator.And when not (Value.is_truthy left') ->
         Ok (Value.Boolean false)
     | LogicalOperator.Or when Value.is_truthy left' -> Ok (Value.Boolean true)
     | _ ->
-        interpret right env >>= fun right' ->
+        interpret env right >>= fun right' ->
         Ok (Value.Boolean (Value.is_truthy right'))
+  in
+
+  let assignment env name value =
+    interpret env value >>= fun value' ->
+    Environment.assign env name value' value.line >>= fun () -> Ok value'
   in
 
   match expr.node with
   | Expression.Literal { value } -> Ok (Value.of_literal value)
-  | Expression.Grouping { expr } -> interpret expr env
+  | Expression.Grouping { expr } -> interpret env expr
   | Expression.Unary { operator; right } -> unary operator right expr.line
   | Expression.Ternary { left; mid; right } -> ternary left mid right
-  | Expression.Assignment { name; value } ->
-      interpret value env >>= fun value' ->
-      Environment.assign env name value' value.line >>= fun () -> Ok value'
+  | Expression.Assignment { name; value } -> assignment env name value
   | Expression.Variable { name } -> Environment.get env name expr.line
   | Expression.Binary { operator; left; right } ->
       binary operator left right expr.line
   | Expression.Logical { operator; left; right } ->
       logical operator left right expr.line
-  | Expression.Call { callee; args } ->
-      Stdlib.print_endline (Expression.to_string expr);
-      Ok Value.Nil
+  | Expression.Call { callee; args } -> (
+      interpret env callee >>= function
+      | Value.Builtin fn ->
+          List.map ~f:(interpret env) args |> Result.all >>= fun a -> Ok (fn a)
+      | _ -> Error (Errors.NotCallable { line = expr.line }))
 
 let rec execute env statements =
   let rec execute_one env = function
     | Statement.Print expr ->
-        interpret expr env >>= fun value ->
+        interpret env expr >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
         Ok Value.Nil
-    | Statement.Expression expr -> interpret expr env
+    | Statement.Expression expr -> interpret env expr
     | Statement.Var (name, expr) ->
-        interpret expr env >>= fun value ->
+        interpret env expr >>= fun value ->
         Environment.set env name value;
         Ok Value.Nil
     | Statement.Block statements' ->
         let inner = Environment.create ~parent:env () in
         execute inner statements' >>= fun _ -> Ok Value.Nil
     | Statement.If { condition; then_branch; else_branch } -> (
-        interpret condition env >>= fun cond ->
+        interpret env condition >>= fun cond ->
         if Value.is_truthy cond then
           execute_one env (Statement.Block then_branch)
         else
@@ -114,7 +119,7 @@ let rec execute env statements =
           | None -> Ok Value.Nil)
     | Statement.For { condition; body } ->
         let rec loop () =
-          interpret condition env >>= fun cond ->
+          interpret env condition >>= fun cond ->
           if Value.is_truthy cond then
             execute_one env (Statement.Block body) >>= fun _ -> loop ()
           else Ok Value.Nil
@@ -122,7 +127,7 @@ let rec execute env statements =
         loop ()
     | Statement.ForRange { var; range; body } -> (
         let inner = Environment.create ~parent:env () in
-        interpret range inner >>= fun value ->
+        interpret inner range >>= fun value ->
         match Value.to_range value with
         | Some (a, b) ->
             let step = if Float.(a <= b) then 1. else -1. in

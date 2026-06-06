@@ -10,7 +10,7 @@ let err ?status fmt =
     fmt
 
 let exec path =
-  let env = Environment.create () in
+  let env = Environment.global () in
   let run src =
     match
       Result.(Scanner.scan src >>= Parser.parse >>= (Interpreter.execute env))
@@ -25,7 +25,7 @@ let exec path =
         In_channel.input_all in_channel |> run)
 
 let repl () =
-  let env = Environment.create () in
+  let env = Environment.global () in
   let continue = ref true in
   while !continue do
     Stdio.printf "> %!";
