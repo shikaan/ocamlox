@@ -86,6 +86,9 @@ let rec interpret (expr : Expression.t) env =
       binary operator left right expr.line
   | Expression.Logical { operator; left; right } ->
       logical operator left right expr.line
+  | Expression.Call { callee; args } ->
+      Stdlib.print_endline (Expression.to_string expr);
+      Ok Value.Nil
 
 let rec execute env statements =
   let rec execute_one env = function
@@ -123,7 +126,9 @@ let rec execute env statements =
         match Value.to_range value with
         | Some (a, b) ->
             let step = if Float.(a <= b) then 1. else -1. in
-            let continue i = if Float.(a <= b) then Float.(i <= b) else Float.(i >= b) in
+            let continue i =
+              if Float.(a <= b) then Float.(i <= b) else Float.(i >= b)
+            in
             let rec loop i =
               if not (continue i) then Ok Value.Nil
               else begin
@@ -134,6 +139,7 @@ let rec execute env statements =
             in
             loop a
         | None ->
-            Error (Errors.UnexpectedType { operator = ".."; line = range.line }))
+            Error (Errors.UnexpectedType { operator = ".."; line = range.line })
+        )
   in
   List.map statements ~f:(execute_one env) |> Result.all

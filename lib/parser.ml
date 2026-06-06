@@ -3,6 +3,8 @@ open Expression
 open Errors
 open Result
 
+let max_args = 255
+
 let parse tokens =
   let pos = ref 0 in
 
@@ -41,6 +43,32 @@ let parse tokens =
         expect_exn Token.RightParen >>= fun _ ->
         Ok Located.{ node = Grouping { expr }; line }
     | { node = k; line } -> invalid_expression k "literal" line
+  and call () =
+    primary () >>= fun callee ->
+    match peek_exn () with
+    | { node = Token.LeftParen; line } ->
+        Int.incr pos;
+        arguments () >>= fun args ->
+        Ok Located.{ node = Call { callee; args }; line }
+    | _ -> Ok callee
+  and arguments () =
+    match peek_exn () with
+    | { node = Token.RightParen; line } -> Int.incr pos; Ok []
+    | _ ->
+        let rec loop args =
+          assignment () >>= fun arg ->
+          match peek_exn () with
+          | { node = Token.Comma } when List.length args < max_args ->
+              Int.incr pos;
+              loop (arg :: args)
+          | { node = Token.Comma; line } ->
+              Error (Errors.TooManyArguments { line })
+          | { node = Token.RightParen; line } ->
+              Int.incr pos;
+              Ok (List.rev (arg :: args))
+          | { node = k; line } -> invalid_expression k ") or ," line
+        in
+        loop []
   and unary () =
     match peek_exn () with
     | ({ node = Token.Bang } as t) | ({ node = Token.Minus } as t) ->
@@ -48,7 +76,7 @@ let parse tokens =
         unary () >>= fun right ->
         let operator = UnaryOperator.of_token t in
         Ok Located.{ node = Unary { operator; right }; line = t.line }
-    | _ -> primary ()
+    | _ -> call ()
   and binary inner tokens =
     let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
     let rec loop left =

@@ -103,7 +103,8 @@ and expr =
   | Variable of { name : string }
   | Assignment of { name : string; value : t }
   | Unary of { operator : UnaryOperator.t; right : t }
-  | Logical of { left: t; operator: LogicalOperator.t; right: t }
+  | Logical of { left : t; operator : LogicalOperator.t; right : t }
+  | Call of { callee : t; args : t list }
 
 let rec to_string { Located.node; _ } =
   match node with
@@ -127,3 +128,6 @@ let rec to_string { Located.node; _ } =
       Printf.sprintf "(%s %s)"
         (UnaryOperator.to_string operator)
         (to_string right)
+  | Call { callee; args } ->
+      Printf.sprintf "(%s [%s])" (to_string callee)
+        (List.map args ~f:to_string |> String.concat ~sep:", ")

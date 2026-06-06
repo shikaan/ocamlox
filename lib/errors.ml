@@ -9,6 +9,7 @@ type t =
   | UnexpectedType of { line : int; operator : string }
   | UndefinedVariable of { line : int; name : string }
   | InvalidAssignment of { line : int }
+  | TooManyArguments of { line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -40,3 +41,5 @@ let to_string e src =
         (get_srcline line)
   | InvalidAssignment { line } ->
       Printf.sprintf "Invalid assignent at\n%2d | %s" line (get_srcline line)
+  | TooManyArguments { line } ->
+      Printf.sprintf "Calls cannot have more than 255 arguments at\n%2d | %s" line (get_srcline line)

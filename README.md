@@ -19,6 +19,8 @@ comparison  →  term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
 term        →  factor ( ( "-" | "+" ) factor )* ;
 factor      →  unary ( ( "/" | "*" ) unary )* ;
 unary       →  ( "!" | "-" ) unary | primary ;
+call        →  primary ( "(" arguments? ")" )* ;
+arguments   →  assignment ("," assignment )* ;
 primary     →  NUMBER | STRING | "true" | "false" | "nil" | "(" expression ")"
                | IDENTIFIER ;
 ```
