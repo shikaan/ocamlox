@@ -92,7 +92,7 @@ let rec interpret (env : Environment.t) (expr : Expression.t) =
   | Expression.Call { callee; args } -> (
       let line = expr.line in
       interpret env callee >>= function
-      | Value.Builtin { arity; fn } ->
+      | Value.Function { arity; fn } ->
           let nargs = List.length args in
           if nargs <> arity then
             Error (Errors.InvalidArity { expected = arity; got = nargs; line })
@@ -159,8 +159,8 @@ let rec execute env statements =
               Environment.set inner name value);
           execute_one inner (Statement.Block body)
         in
-        let builtin = Value.Builtin { arity = List.length params; fn } in
-        Environment.set env name builtin;
+        let value = Value.Function { arity = List.length params; fn } in
+        Environment.set env name value;
         Ok Value.Nil
   in
   List.map statements ~f:(execute_one env) |> Result.all
