@@ -96,9 +96,7 @@ let rec interpret (env : Environment.t) (expr : Expression.t) =
           let nargs = List.length args in
           if nargs <> arity then
             Error (Errors.InvalidArity { expected = arity; got = nargs; line })
-          else
-            List.map ~f:(interpret env) args |> Result.all >>= fun a ->
-            Ok (fn a)
+          else List.map ~f:(interpret env) args |> Result.all >>= fn
       | _ -> Error (Errors.NotCallable { line }))
 
 let rec execute env statements =
@@ -108,9 +106,9 @@ let rec execute env statements =
         Stdlib.print_endline (Value.to_string value);
         Ok Value.Nil
     | Statement.Expression expr -> interpret env expr
-    | Statement.Var (name, expr) ->
-        interpret env expr >>= fun value ->
-        Environment.set env name value;
+    | Statement.Var { name; value } ->
+        interpret env value >>= fun value' ->
+        Environment.set env name value';
         Ok Value.Nil
     | Statement.Block statements' ->
         let inner = Environment.create ~parent:env () in
@@ -152,5 +150,17 @@ let rec execute env statements =
         | None ->
             Error (Errors.UnexpectedType { operator = ".."; line = range.line })
         )
+    | Statement.Function { name; params; body } ->
+        let fn =
+         fun args ->
+          let inner = Environment.create ~parent:env () in
+          (* using _exn because invocation does the length check *)
+          List.iter2_exn params args ~f:(fun name value ->
+              Environment.set inner name value);
+          execute_one inner (Statement.Block body)
+        in
+        let builtin = Value.Builtin { arity = List.length params; fn } in
+        Environment.set env name builtin;
+        Ok Value.Nil
   in
   List.map statements ~f:(execute_one env) |> Result.all

@@ -27,7 +27,7 @@ primary     →  NUMBER | STRING | "true" | "false" | "nil" | "(" expression ")"
 
 ```
 program     →  declaration* EOF ;
-declaration →  varDecl | statement ;
+declaration →  fnDecl | varDecl | statement ;
 statement   →  exprStmt | printStmt | ifStmt | block ;
 block       →  "{" declaration* "}" ;
 exprStmt    →  expression ";" ;
@@ -35,5 +35,7 @@ printStmt   →  "print" expression ";" ;
 ifStmt      →  "if" expression block ("else" block)? ;
 forStmt     →  "for" ( expression | "var" IDENTIFIER "in" range ) block ;
 varDecl     →  "var" IDENTIFIER ( "=" expression )? ";" ;
+fnDecl      →  "fn" IDENTIFIER "(" parameters ")" block ; 
+parameters  →  IDENTIFIER ( "," IDENTIFIER )* ;
 ```
 

@@ -5,7 +5,7 @@ type block = t list
 and t =
   | Expression of Expression.t
   | Print of Expression.t
-  | Var of (string * Expression.t)
+  | Var of { name : string; value : Expression.t }
   | Block of block
   | If of {
       condition : Expression.t;
@@ -14,11 +14,13 @@ and t =
     }
   | For of { condition : Expression.t; body : block }
   | ForRange of { var : string; range : Expression.t; body : block }
+  | Function of { name : string; params : string list; body : block }
 
 let rec to_string = function
   | Expression e -> Expression.to_string e
   | Print e -> Printf.sprintf "print %s" (Expression.to_string e)
-  | Var (name, e) -> Printf.sprintf "%s = %s" name (Expression.to_string e)
+  | Var { name; value } ->
+      Printf.sprintf "%s = %s" name (Expression.to_string value)
   | Block statements ->
       "{\n"
       ^ (List.map statements ~f:to_string |> String.concat ~sep:"\n")
@@ -40,4 +42,8 @@ let rec to_string = function
   | ForRange { var; range; body } ->
       Printf.sprintf "for var %s in %s %s" var
         (Expression.to_string range)
+        (to_string (Block body))
+  | Function { name; params; body } ->
+      Printf.sprintf "fn %s(%s) %s" name
+        (String.concat params ~sep:", ")
         (to_string (Block body))

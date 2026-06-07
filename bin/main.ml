@@ -25,7 +25,7 @@ let exec path =
         In_channel.input_all in_channel |> run)
 
 let repl () =
-  LNoise.catch_break false; 
+  LNoise.catch_break false;
   let env = Environment.global () in
   let continue = ref true in
   while !continue do

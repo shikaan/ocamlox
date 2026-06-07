@@ -4,7 +4,7 @@ type t =
   | UnexpectedToken of { line : int; token : char }
   | UnterminatedString of { line : int; partial : string }
   | InvalidNumber of { line : int; partial : string }
-  | UnterminatedStatement of { line : int; expected : string }
+  | UnterminatedStatement of { line : int; got: string; expected : string }
   | InvalidExpression of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
   | UndefinedVariable of { line : int; name : string }
