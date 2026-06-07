@@ -13,7 +13,7 @@ let exec path =
   let env = Environment.global () in
   let run src =
     match
-      Result.(Scanner.scan src >>= Parser.parse >>= (Interpreter.execute env))
+      Result.(Scanner.scan src >>= Parser.parse >>= Interpreter.execute env)
     with
     | Error e -> Stdio.prerr_endline (Errors.to_string e src)
     | _ -> ()
@@ -25,21 +25,22 @@ let exec path =
         In_channel.input_all in_channel |> run)
 
 let repl () =
+  LNoise.catch_break false; 
   let env = Environment.global () in
   let continue = ref true in
   while !continue do
-    Stdio.printf "> %!";
-    match In_channel.input_line Stdio.stdin with
+    match LNoise.linenoise "> " with
     | None -> continue := false
     | Some line ->
+        ignore (LNoise.history_add line);
         let response =
           match
             Result.(
-              Scanner.scan line >>= Parser.parse >>= (Interpreter.execute env)
+              Scanner.scan line >>= Parser.parse >>= Interpreter.execute env
               >>= fun values -> Ok (List.last_exn values))
           with
           | Error e -> "Error: " ^ Errors.to_string e line
-          | Ok value -> " ~> " ^ Value.to_string value
+          | Ok value -> "~> " ^ Value.to_string value
         in
         Stdio.print_endline response
   done
