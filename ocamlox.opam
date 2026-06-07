@@ -12,6 +12,11 @@ bug-reports: "https://github.com/username/reponame/issues"
 depends: [
   "dune" {>= "3.23"}
   "ocaml"
+  "base"
+  "stdio"
+  "unix"
+  "linenoise"
+  "ounit2" {with-test}
   "odoc" {with-doc}
 ]
 build: [

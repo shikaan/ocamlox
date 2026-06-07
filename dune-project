@@ -19,7 +19,13 @@
  (name ocamlox)
  (synopsis "A short synopsis")
  (description "A longer description")
- (depends ocaml base stdio linenoise)
+ (depends
+  ocaml
+  base
+  stdio
+  unix
+  linenoise
+  (ounit2 :with-test))
  (tags
   ("add topics" "to describe" your project)))
 
