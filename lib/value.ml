@@ -6,7 +6,7 @@ type t =
   | Number of float
   | String of string
   | Range of float * float
-  | Builtin of (t list -> t)
+  | Builtin of { arity : int; fn : t list -> t }
 
 let of_literal = function
   | Expression.Literal.String s -> String s
@@ -45,7 +45,7 @@ let is_equal a b =
   | Range (a, b), Range (c, d) -> Float.(a = c && b = d)
   | Range (a, b), _ -> false
   | _, Range (a, b) -> false
-  | Builtin a, Builtin b -> Stdlib.( == ) a b
+  | Builtin a, Builtin b -> Stdlib.( == ) a.fn b.fn
   | Builtin _, _ -> false
   | _, Builtin _ -> false
   | String a, String b -> String.( = ) a b

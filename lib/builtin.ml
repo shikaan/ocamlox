@@ -1,1 +1,3 @@
-let clock = Value.Builtin (fun _ -> Value.Number (Unix.gettimeofday ()))
+let clock =
+  Value.Builtin
+    { arity = 0; fn = (fun _ -> Value.Number (Unix.gettimeofday ())) }

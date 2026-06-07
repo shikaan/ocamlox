@@ -90,10 +90,16 @@ let rec interpret (env : Environment.t) (expr : Expression.t) =
   | Expression.Logical { operator; left; right } ->
       logical operator left right expr.line
   | Expression.Call { callee; args } -> (
+      let line = expr.line in
       interpret env callee >>= function
-      | Value.Builtin fn ->
-          List.map ~f:(interpret env) args |> Result.all >>= fun a -> Ok (fn a)
-      | _ -> Error (Errors.NotCallable { line = expr.line }))
+      | Value.Builtin { arity; fn } ->
+          let nargs = List.length args in
+          if nargs <> arity then
+            Error (Errors.InvalidArity { expected = arity; got = nargs; line })
+          else
+            List.map ~f:(interpret env) args |> Result.all >>= fun a ->
+            Ok (fn a)
+      | _ -> Error (Errors.NotCallable { line }))
 
 let rec execute env statements =
   let rec execute_one env = function

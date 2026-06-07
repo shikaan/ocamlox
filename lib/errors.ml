@@ -11,6 +11,7 @@ type t =
   | InvalidAssignment of { line : int }
   | TooManyArguments of { line : int }
   | NotCallable of { line : int }
+  | InvalidArity of { got : int; expected : int; line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -46,5 +47,8 @@ let to_string e src =
       Printf.sprintf "Calls cannot have more than 255 arguments at\n%2d | %s"
         line (get_srcline line)
   | NotCallable { line } ->
-      Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s"
-        line (get_srcline line)
+      Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s" line
+        (get_srcline line)
+  | InvalidArity { got; expected; line } ->
+      Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
+        expected line (get_srcline line)
