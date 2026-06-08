@@ -32,6 +32,7 @@ statement   →  exprStmt | printStmt | ifStmt | block ;
 block       →  "{" declaration* "}" ;
 exprStmt    →  expression ";" ;
 printStmt   →  "print" expression ";" ;
+returnStmt  →  "return" expression? ";" ;
 ifStmt      →  "if" expression block ("else" block)? ;
 forStmt     →  "for" ( expression | "var" IDENTIFIER "in" range ) block ;
 varDecl     →  "var" IDENTIFIER ( "=" expression )? ";" ;

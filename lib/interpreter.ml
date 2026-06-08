@@ -162,5 +162,8 @@ let rec execute env statements =
         let value = Value.Function { arity = List.length params; fn } in
         Environment.set env name value;
         Ok Value.Nil
+    | Statement.Return _ as s ->
+        Stdlib.print_endline (Statement.to_string s);
+        Ok Value.Nil
   in
   List.map statements ~f:(execute_one env) |> Result.all

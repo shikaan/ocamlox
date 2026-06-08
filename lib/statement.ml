@@ -15,12 +15,17 @@ and t =
   | For of { condition : Expression.t; body : block }
   | ForRange of { var : string; range : Expression.t; body : block }
   | Function of { name : string; params : string list; body : block }
+  | Return of Expression.t Option.t
 
 let rec to_string = function
   | Expression e -> Expression.to_string e
-  | Print e -> Printf.sprintf "print %s" (Expression.to_string e)
+  | Print e -> Printf.sprintf "print %s;" (Expression.to_string e)
+  | Return e -> (
+      match e with
+      | Some e -> Printf.sprintf "return %s;" (Expression.to_string e)
+      | None -> Printf.sprintf "return;")
   | Var { name; value } ->
-      Printf.sprintf "%s = %s" name (Expression.to_string value)
+      Printf.sprintf "%s = %s;" name (Expression.to_string value)
   | Block statements ->
       "{\n"
       ^ (List.map statements ~f:to_string |> String.concat ~sep:"\n")

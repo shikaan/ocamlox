@@ -229,6 +229,11 @@ let parse tokens =
       | { node = Token.Print } ->
           Int.incr pos;
           stmt (fun v -> Statement.Print v)
+      | { node = Token.Return } -> (
+          Int.incr pos;
+          match peek_exn () with
+          | { node = Token.Semicolon } -> Ok (Some (Statement.Return None))
+          | _ -> stmt (fun v -> Statement.Return (Some v)))
       | { node = Token.If } -> _if ()
       | { node = Token.For } -> _for ()
       | { node = Token.LeftBrace } ->
