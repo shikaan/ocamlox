@@ -17,8 +17,11 @@ and t =
   | Function of { name : string; params : string list; body : block }
   | Return of Expression.t Option.t
 
-let rec to_string = function
-  | Expression e -> Expression.to_string e
+let rec to_string ?(indent = 0) s =
+  String.make (indent * 2) ' '
+  ^
+  match s with
+  | Expression e -> Expression.to_string e ^ ";"
   | Print e -> Printf.sprintf "print %s;" (Expression.to_string e)
   | Return e -> (
       match e with
@@ -28,8 +31,9 @@ let rec to_string = function
       Printf.sprintf "%s = %s;" name (Expression.to_string value)
   | Block statements ->
       "{\n"
-      ^ (List.map statements ~f:to_string |> String.concat ~sep:"\n")
-      ^ "}"
+      ^ (List.map statements ~f:(to_string ~indent:(indent + 1))
+        |> String.concat ~sep:"\n")
+      ^ "\n}\n"
   | If { condition; then_branch; else_branch } ->
       let else_str =
         match else_branch with

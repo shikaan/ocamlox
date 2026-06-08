@@ -109,25 +109,27 @@ and expr =
 let rec to_string { Located.node; _ } =
   match node with
   | Ternary { left; mid; right } ->
-      Printf.sprintf "(if %s %s %s)" (to_string left) (to_string mid)
+      Printf.sprintf "%s ? %s : %s" (to_string left) (to_string mid)
         (to_string right)
   | Binary { left; operator; right } ->
-      Printf.sprintf "(%s %s %s)"
+      Printf.sprintf "%s %s %s"
+        (to_string left) 
         (BinaryOperator.to_string operator)
-        (to_string left) (to_string right)
+        (to_string right)
   | Logical { left; operator; right } ->
-      Printf.sprintf "(%s %s %s)"
+      Printf.sprintf "%s %s %s"
+        (to_string left)
         (LogicalOperator.to_string operator)
-        (to_string left) (to_string right)
+        (to_string right)
   | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
   | Literal { value } -> Literal.to_string value
   | Variable { name } -> name
   | Assignment { name; value } ->
-      Printf.sprintf "(def %s %s)" name (to_string value)
+      Printf.sprintf "%s = %s" name (to_string value)
   | Unary { operator; right } ->
-      Printf.sprintf "(%s %s)"
+      Printf.sprintf "%s%s"
         (UnaryOperator.to_string operator)
         (to_string right)
   | Call { callee; args } ->
-      Printf.sprintf "(%s [%s])" (to_string callee)
+      Printf.sprintf "%s(%s)" (to_string callee)
         (List.map args ~f:to_string |> String.concat ~sep:", ")
