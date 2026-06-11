@@ -760,11 +760,11 @@ let var_decl =
              (Ok
                 [
                   Statement.Var
-                    ("x", loc (Literal { value = Literal.Number 1.0 }));
+                    { name = "x"; value = loc (Literal { value = Literal.Number 1.0 }) };
                 ]) );
          ( "without initializer defaults to nil" >:: fun _ ->
            assert_parse "var x;"
-             (Ok [ Statement.Var ("x", loc (Literal { value = Literal.Nil })) ])
+             (Ok [ Statement.Var { name = "x"; value = loc (Literal { value = Literal.Nil }) } ])
          );
          ( "missing identifier" >:: fun _ ->
            assert_parse "var 1;"
@@ -1010,7 +1010,7 @@ let for_loop =
          ( "missing body brace" >:: fun _ ->
            assert_parse "for var i in 1..2"
              (Error
-                (Errors.UnterminatedStatement { line = 1; expected = "{" })) );
+                (Errors.UnterminatedStatement { line = 1; got = "EOF"; expected = "{" })) );
        ]
 
 let () =

@@ -188,6 +188,7 @@ let parse tokens =
             match peek_exn () with
             | { node = Token.Else } ->
                 Int.incr pos;
+                expect_exn Token.LeftBrace >>= fun _ ->
                 block () >>= fun else_branch' ->
                 let else_branch = Some else_branch' in
                 Ok (Some (Statement.If { condition; then_branch; else_branch }))
@@ -220,6 +221,7 @@ let parse tokens =
             expression () >>= fun condition ->
             match peek_exn () with
             | { node = Token.LeftBrace } ->
+                Int.incr pos;
                 block () >>= fun body ->
                 Ok (Some (Statement.For { condition; body }))
             | { node; line } -> unterminated_statement node "{" line)
@@ -237,6 +239,7 @@ let parse tokens =
       | { node = Token.If } -> _if ()
       | { node = Token.For } -> _for ()
       | { node = Token.LeftBrace } ->
+          Int.incr pos;
           block () >>= fun block -> Ok (Some (Statement.Block block))
       | _ -> stmt (fun v -> Statement.Expression v)
     in
