@@ -36,7 +36,7 @@ let unary =
                   operator = UnaryOperator.Minus;
                   right = loc (Literal { value = Literal.Number 1.0 });
                 }))
-             "(- 1.)" );
+             "-1." );
          ( "bang" >:: fun _ ->
            assert_to_string
              (loc (Unary
@@ -44,7 +44,7 @@ let unary =
                   operator = UnaryOperator.Bang;
                   right = loc (Literal { value = Literal.True });
                 }))
-             "(! true)" );
+             "!true" );
        ]
 
 let binary =
@@ -58,7 +58,7 @@ let binary =
                   operator = BinaryOperator.Plus;
                   right = loc (Literal { value = Literal.Number 2.0 });
                 }))
-             "(+ 1. 2.)" );
+             "1. + 2." );
          ( "equal equal" >:: fun _ ->
            assert_to_string
              (loc (Binary
@@ -67,7 +67,7 @@ let binary =
                   operator = BinaryOperator.EqualEqual;
                   right = loc (Literal { value = Literal.False });
                 }))
-             "(== true false)" );
+             "true == false" );
          ( "nested" >:: fun _ ->
            assert_to_string
              (loc (Binary
@@ -82,7 +82,7 @@ let binary =
                   operator = BinaryOperator.Star;
                   right = loc (Literal { value = Literal.Number 3.0 });
                 }))
-             "(* (+ 1. 2.) 3.)" );
+             "1. + 2. * 3." );
        ]
 
 let grouping =
@@ -110,7 +110,7 @@ let ternary =
                   mid = loc (Literal { value = Literal.Number 1.0 });
                   right = loc (Literal { value = Literal.Number 2.0 });
                 }))
-             "(if true 1. 2.)" );
+             "true ? 1. : 2." );
          ( "nested in then" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -125,7 +125,7 @@ let ternary =
                       });
                   right = loc (Literal { value = Literal.Number 3.0 });
                 }))
-             "(if true (if false 1. 2.) 3.)" );
+             "true ? false ? 1. : 2. : 3." );
          ( "nested in else" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -140,7 +140,7 @@ let ternary =
                         right = loc (Literal { value = Literal.Number 3.0 });
                       });
                 }))
-             "(if true 1. (if false 2. 3.))" );
+             "true ? 1. : false ? 2. : 3." );
          ( "expression in then" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -155,7 +155,7 @@ let ternary =
                       });
                   right = loc (Literal { value = Literal.Number 3.0 });
                 }))
-             "(if true (+ 1. 2.) 3.)" );
+             "true ? 1. + 2. : 3." );
          ( "expression in else" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -170,7 +170,7 @@ let ternary =
                         right = loc (Literal { value = Literal.Number 3.0 });
                       });
                 }))
-             "(if true 1. (* 2. 3.))" );
+             "true ? 1. : 2. * 3." );
          ( "comma in then" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -189,7 +189,7 @@ let ternary =
                       });
                   right = loc (Literal { value = Literal.Number 3.0 });
                 }))
-             "(if true ((, 1. 2.)) 3.)" );
+             "true ? (1. , 2.) : 3." );
          ( "comma in else" >:: fun _ ->
            assert_to_string
              (loc (Ternary
@@ -208,7 +208,7 @@ let ternary =
                             });
                       });
                 }))
-             "(if true 1. ((, 2. 3.)))" );
+             "true ? 1. : (2. , 3.)" );
        ]
 
 let () =
