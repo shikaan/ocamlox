@@ -1,0 +1,23 @@
+type ('ok, 'err, 'ret) t =
+  | Normal of 'ok
+  | Throw of 'err
+  | Return of 'ret
+
+let ( >>= ) x f =
+  match x with
+  | Normal v -> f v
+  | Throw e -> Throw e
+  | Return v -> Return v
+
+let of_result = function
+  | Ok v -> Normal v
+  | Error e -> Throw e
+
+let handle_return = function Return v -> Normal v | other -> other
+
+let rec traverse f = function
+  | [] -> Normal []
+  | x :: xs ->
+      f x >>= fun v ->
+      traverse f xs >>= fun vs ->
+      Normal (v :: vs)

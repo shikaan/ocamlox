@@ -1,6 +1,7 @@
 (executable
  (public_name lox)
  (name lox)
+ (modes byte exe)
  (libraries ocamlox base stdio linenoise))
 
 (executable

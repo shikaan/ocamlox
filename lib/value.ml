@@ -6,7 +6,7 @@ type t =
   | Number of float
   | String of string
   | Range of float * float
-  | Function of { arity : int; fn : t list -> (t, Errors.t) Result.t }
+  | Function of { arity : int; fn : t list -> (t, Errors.t, t) Control.t }
 
 let of_literal = function
   | Expression.Literal.String s -> String s

@@ -5,10 +5,13 @@ let ( >>= ) = Result.bind
 
 let run src =
   let env = Environment.create () in
-  Scanner.scan src >>= Parser.parse >>= Interpreter.execute env
+  Scanner.scan src >>= Parser.parse >>= fun s ->
+  match Interpreter.execute env s with
+  | Control.Normal v -> Ok v
+  | Control.Return _ -> Ok []
+  | Control.Throw e -> Error e
 
-let join_values values =
-  String.concat ", " (List.map Value.to_string values)
+let join_values values = String.concat ", " (List.map Value.to_string values)
 
 let assert_values src expected =
   let printer = function
@@ -30,8 +33,8 @@ let variables =
          ( "declare and read number" >:: fun _ ->
            assert_values "var x = 1; x;" [ Value.Nil; Value.Number 1.0 ] );
          ( "declare and read string" >:: fun _ ->
-           assert_values "var s = \"hi\"; s;"
-             [ Value.Nil; Value.String "hi" ] );
+           assert_values "var s = \"hi\"; s;" [ Value.Nil; Value.String "hi" ]
+         );
          ( "declare and read bool" >:: fun _ ->
            assert_values "var b = true; b;" [ Value.Nil; Value.Boolean true ] );
          ( "declare without initializer defaults to nil" >:: fun _ ->
@@ -40,12 +43,12 @@ let variables =
            assert_values "var a = 1; var b = 2; a;"
              [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
          ( "use variable in expression" >:: fun _ ->
-           assert_values "var x = 3; x + 1;"
-             [ Value.Nil; Value.Number 4.0 ] );
+           assert_values "var x = 3; x + 1;" [ Value.Nil; Value.Number 4.0 ] );
          ( "use variable in print" >:: fun _ ->
            assert_values "var x = 42; print x;" [ Value.Nil; Value.Nil ] );
          ( "undefined variable returns error" >:: fun _ ->
-           assert_error "x;" (Errors.UndefinedVariable { name = "x"; line = 1 }) );
+           assert_error "x;" (Errors.UndefinedVariable { name = "x"; line = 1 })
+         );
          ( "undefined variable in expression returns error" >:: fun _ ->
            assert_error "1 + x;"
              (Errors.UndefinedVariable { name = "x"; line = 1 }) );
@@ -57,9 +60,9 @@ let assignment =
          ( "reassign variable" >:: fun _ ->
            assert_values "var x = 1; x = 2; x;"
              [ Value.Nil; Value.Number 2.0; Value.Number 2.0 ] );
-         ( "assignment is an expression returning the assigned value" >:: fun _ ->
-           assert_values "var x = 1; x = 2;"
-             [ Value.Nil; Value.Number 2.0 ] );
+         ( "assignment is an expression returning the assigned value"
+         >:: fun _ ->
+           assert_values "var x = 1; x = 2;" [ Value.Nil; Value.Number 2.0 ] );
          ( "self-referential assignment" >:: fun _ ->
            assert_values "var x = 1; x = x + 1; x;"
              [ Value.Nil; Value.Number 2.0; Value.Number 2.0 ] );
@@ -71,8 +74,7 @@ let assignment =
 let blocks =
   "blocks"
   >::: [
-         ( "block returns nil" >:: fun _ ->
-           assert_values "{}" [ Value.Nil ] );
+         ("block returns nil" >:: fun _ -> assert_values "{}" [ Value.Nil ]);
          ( "block executes inner statements" >:: fun _ ->
            assert_values "{ var x = 1; }" [ Value.Nil ] );
          ( "inner variable is not visible outside block" >:: fun _ ->
@@ -92,7 +94,8 @@ let blocks =
          ( "shadowed variable has the inner value inside the block" >:: fun _ ->
            assert_values "var x = 1; var y; { var x = 2; y = x; } y;"
              [ Value.Nil; Value.Nil; Value.Nil; Value.Number 2.0 ] );
-         ( "reassigning a shadowing variable does not affect the outer one" >:: fun _ ->
+         ( "reassigning a shadowing variable does not affect the outer one"
+         >:: fun _ ->
            assert_values "var x = 1; { var x = 2; x = 3; } x;"
              [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
        ]
@@ -180,8 +183,7 @@ let logical =
          ( "zero is truthy for or" >:: fun _ ->
            assert_values "0 or false;" [ Value.Boolean true ] );
          ( "and binds tighter than or" >:: fun _ ->
-           assert_values "false and false or true;"
-             [ Value.Boolean true ] );
+           assert_values "false and false or true;" [ Value.Boolean true ] );
          ( "and used in if condition" >:: fun _ ->
            assert_values "var x = 0; if true and true { x = 1; } x;"
              [ Value.Nil; Value.Nil; Value.Number 1.0 ] );

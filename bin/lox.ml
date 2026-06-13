@@ -9,11 +9,19 @@ let err ?status fmt =
       Stdlib.exit status)
     fmt
 
+(* A top-level [return] yields its single value as the result list. *)
+let exec_to_result = function
+  | Control.Normal v -> Ok v
+  | Control.Return v -> Ok [ v ]
+  | Control.Throw e -> Error e
+
 let exec path =
   let env = Environment.global () in
   let run src =
     match
-      Result.(Scanner.scan src >>= Parser.parse >>= Interpreter.execute env)
+      Result.(
+        Scanner.scan src >>= Parser.parse >>= fun s ->
+        Interpreter.execute env s |> exec_to_result)
     with
     | Error e -> Stdio.prerr_endline (Errors.to_string e src)
     | _ -> ()
@@ -36,7 +44,8 @@ let repl () =
         let response =
           match
             Result.(
-              Scanner.scan line >>= Parser.parse >>= Interpreter.execute env
+              ( Scanner.scan line >>= Parser.parse >>= fun s ->
+                Interpreter.execute env s |> exec_to_result )
               >>= fun values -> Ok (List.last_exn values))
           with
           | Error e -> "Error: " ^ Errors.to_string e line
