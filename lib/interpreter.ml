@@ -105,9 +105,6 @@ let rec interpret (env : Environment.t) (expr : Expression.t) =
       | _ -> Throw (Errors.NotCallable { line }))
 
 let rec execute env statements =
-  (* Stdlib.print_endline
-    (List.map statements ~f:(fun s -> "~ " ^ Statement.to_string s)
-    |> String.concat_lines); *)
   let rec execute_one env = function
     | Statement.Print expr ->
         interpret env expr >>= fun value ->

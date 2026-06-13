@@ -1013,6 +1013,140 @@ let for_loop =
                 (Errors.UnterminatedStatement { line = 1; got = "EOF"; expected = "{" })) );
        ]
 
+let call =
+  "call"
+  >::: [
+         ( "no args" >:: fun _ ->
+           assert_parse "f();"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Call
+                          {
+                            callee = loc (Variable { name = "f" });
+                            args = [];
+                          }));
+                ]) );
+         ( "one arg" >:: fun _ ->
+           assert_parse "f(1);"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Call
+                          {
+                            callee = loc (Variable { name = "f" });
+                            args = [ loc (Literal { value = Literal.Number 1. }) ];
+                          }));
+                ]) );
+         ( "multiple args" >:: fun _ ->
+           assert_parse "f(1, 2);"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Call
+                          {
+                            callee = loc (Variable { name = "f" });
+                            args =
+                              [
+                                loc (Literal { value = Literal.Number 1. });
+                                loc (Literal { value = Literal.Number 2. });
+                              ];
+                          }));
+                ]) );
+         ( "chained call" >:: fun _ ->
+           assert_parse "f()();"
+             (Ok
+                [
+                  Statement.Expression
+                    (loc
+                       (Call
+                          {
+                            callee =
+                              loc
+                                (Call
+                                   {
+                                     callee = loc (Variable { name = "f" });
+                                     args = [];
+                                   });
+                            args = [];
+                          }));
+                ]) );
+         ( "too many arguments" >:: fun _ ->
+           let args = String.concat "," (List.init 256 (fun _ -> "1")) in
+           assert_parse ("f(" ^ args ^ ");")
+           (Error (Errors.TooManyArguments { max = 255; line = 1 })) );
+       ]
+
+let function_decl =
+  "function_decl"
+  >::: [
+         ( "no params empty body" >:: fun _ ->
+           assert_parse "fn f() {}"
+             (Ok [ Statement.Function { name = "f"; params = []; body = [] } ])
+         );
+         ( "one param" >:: fun _ ->
+           assert_parse "fn f(x) {}"
+             (Ok
+                [ Statement.Function { name = "f"; params = [ "x" ]; body = [] } ])
+         );
+         ( "multiple params" >:: fun _ ->
+           assert_parse "fn f(a, b, c) {}"
+             (Ok
+                [
+                  Statement.Function
+                    { name = "f"; params = [ "a"; "b"; "c" ]; body = [] };
+                ]) );
+         ( "body with return value" >:: fun _ ->
+           assert_parse "fn f() { return 1; }"
+             (Ok
+                [
+                  Statement.Function
+                    {
+                      name = "f";
+                      params = [];
+                      body =
+                        [
+                          Statement.Return
+                            (Some (loc (Literal { value = Literal.Number 1. })));
+                        ];
+                    };
+                ]) );
+         ( "body with bare return" >:: fun _ ->
+           assert_parse "fn f() { return; }"
+             (Ok
+                [
+                  Statement.Function
+                    {
+                      name = "f";
+                      params = [];
+                      body = [ Statement.Return None ];
+                    };
+                ]) );
+         ( "missing function name" >:: fun _ ->
+           assert_parse "fn() {}"
+             (Error
+                (Errors.InvalidExpression
+                   { line = 1; got = "("; expected = "identifier" })) );
+         ( "missing opening paren" >:: fun _ ->
+           assert_parse "fn f {}"
+             (Error
+                (Errors.InvalidExpression
+                   { line = 1; got = "{"; expected = "(" })) );
+         ( "unterminated param list" >:: fun _ ->
+           assert_parse "fn f("
+             (Error
+                (Errors.UnterminatedStatement
+                   { line = 1; got = "EOF"; expected = ") or ," })) );
+         ( "missing body brace" >:: fun _ ->
+           assert_parse "fn f()"
+             (Error
+                (Errors.InvalidExpression
+                   { line = 1; got = "EOF"; expected = "{" })) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
@@ -1031,4 +1165,6 @@ let () =
          errors;
          var_decl;
          logical;
+         call;
+         function_decl;
        ])

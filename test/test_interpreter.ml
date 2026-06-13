@@ -192,6 +192,47 @@ let logical =
              [ Value.Nil; Value.Nil; Value.Number 1.0 ] );
        ]
 
+let functions =
+  "functions"
+  >::: [
+         ( "declare returns nil" >:: fun _ ->
+           assert_values "fn f() {}" [ Value.Nil ] );
+         ( "call with no params returns nil" >:: fun _ ->
+           assert_values "fn f() {} f();" [ Value.Nil; Value.Nil ] );
+         ( "explicit return nil" >:: fun _ ->
+           assert_values "fn f() { return; } f();" [ Value.Nil; Value.Nil ] );
+         ( "return value" >:: fun _ ->
+           assert_values "fn f() { return 42; } f();"
+             [ Value.Nil; Value.Number 42. ] );
+         ( "params are bound" >:: fun _ ->
+           assert_values "fn add(a, b) { return a + b; } add(1, 2);"
+             [ Value.Nil; Value.Number 3. ] );
+         ( "return exits early" >:: fun _ ->
+           assert_values "fn f() { return 1; return 2; } f();"
+             [ Value.Nil; Value.Number 1. ] );
+         ( "function body is scoped" >:: fun _ ->
+           assert_error "fn f() { var x = 1; } f(); x;"
+             (Errors.UndefinedVariable { name = "x"; line = 1 }) );
+         ( "closure reads outer variable" >:: fun _ ->
+           assert_values "var x = 1; fn f() { return x; } f();"
+             [ Value.Nil; Value.Nil; Value.Number 1. ] );
+         ( "arity error too many args" >:: fun _ ->
+           assert_error "fn f(a) {} f(1, 2);"
+             (Errors.InvalidArity { expected = 1; got = 2; line = 1 }) );
+         ( "arity error too few args" >:: fun _ ->
+           assert_error "fn f(a, b) {} f(1);"
+             (Errors.InvalidArity { expected = 2; got = 1; line = 1 }) );
+         ( "calling a non-callable" >:: fun _ ->
+           assert_error "1();" (Errors.NotCallable { line = 1 }) );
+         ( "recursive function" >:: fun _ ->
+           assert_values
+             "fn fact(n) { if n <= 1 { return 1; } return n * fact(n - 1); } fact(5);"
+             [ Value.Nil; Value.Number 120. ] );
+         ( "function stored in variable" >:: fun _ ->
+           assert_values "fn f() { return 7; } var g = f; g();"
+             [ Value.Nil; Value.Nil; Value.Number 7. ] );
+       ]
+
 let () =
   run_test_tt_main
-    (test_list [ variables; assignment; blocks; if_statement; logical ])
+    (test_list [ variables; assignment; blocks; if_statement; logical; functions ])

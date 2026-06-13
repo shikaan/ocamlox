@@ -51,12 +51,15 @@ let parse tokens =
       | { node = k; line } -> invalid_expression k "literal" line
     and call () =
       primary () >>= fun callee ->
-      match peek_exn () with
-      | { node = Token.LeftParen; line } ->
-          Int.incr pos;
-          arguments () >>= fun args ->
-          Ok Located.{ node = Call { callee; args }; line }
-      | _ -> Ok callee
+      let rec loop last =
+        match peek_exn () with
+        | { node = Token.LeftParen; line } ->
+            Int.incr pos;
+            arguments () >>= fun args ->
+            loop Located.{ node = Call { callee = last; args }; line }
+        | _ -> Ok last
+      in
+      loop callee
     and arguments () =
       match peek_exn () with
       | { node = Token.RightParen; line } -> Int.incr pos; Ok []
@@ -64,11 +67,11 @@ let parse tokens =
           let rec loop args =
             assignment () >>= fun arg ->
             match peek_exn () with
-            | { node = Token.Comma } when List.length args < max_args ->
+            | { node = Token.Comma } when List.length args < max_args - 1 ->
                 Int.incr pos;
                 loop (arg :: args)
             | { node = Token.Comma; line } ->
-                Error (Errors.TooManyArguments { line })
+                Error (Errors.TooManyArguments { line; max = max_args })
             | { node = Token.RightParen; line } ->
                 Int.incr pos;
                 Ok (List.rev (arg :: args))
@@ -234,7 +237,8 @@ let parse tokens =
       | { node = Token.Return } -> (
           Int.incr pos;
           match peek_exn () with
-          | { node = Token.Semicolon } -> Ok (Some (Statement.Return None))
+          | { node = Token.Semicolon } ->
+              Int.incr pos; Ok (Some (Statement.Return None))
           | _ -> stmt (fun v -> Statement.Return (Some v)))
       | { node = Token.If } -> _if ()
       | { node = Token.For } -> _for ()

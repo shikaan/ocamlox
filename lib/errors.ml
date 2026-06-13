@@ -4,12 +4,12 @@ type t =
   | UnexpectedToken of { line : int; token : char }
   | UnterminatedString of { line : int; partial : string }
   | InvalidNumber of { line : int; partial : string }
-  | UnterminatedStatement of { line : int; got: string; expected : string }
+  | UnterminatedStatement of { line : int; got : string; expected : string }
   | InvalidExpression of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
   | UndefinedVariable of { line : int; name : string }
   | InvalidAssignment of { line : int }
-  | TooManyArguments of { line : int }
+  | TooManyArguments of { line : int; max : int }
   | NotCallable of { line : int }
   | InvalidArity of { got : int; expected : int; line : int }
 
@@ -43,8 +43,8 @@ let to_string e src =
         (get_srcline line)
   | InvalidAssignment { line } ->
       Printf.sprintf "Invalid assignent at\n%2d | %s" line (get_srcline line)
-  | TooManyArguments { line } ->
-      Printf.sprintf "Calls cannot have more than 255 arguments at\n%2d | %s"
+  | TooManyArguments { line; max } ->
+      Printf.sprintf "Calls cannot have more than %d arguments at\n%2d | %s" max
         line (get_srcline line)
   | NotCallable { line } ->
       Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s" line
