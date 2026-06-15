@@ -9,32 +9,19 @@ let err ?status fmt =
       Stdlib.exit status)
     fmt
 
-(* A top-level [return] yields its single value as the result list. *)
-let exec_to_result = function
-  | Control.Normal v -> Ok v
-  | Control.Return v -> Ok [ v ]
-  | Control.Throw e -> Error e
-
 let exec path =
-  let env = Environment.global () in
-  let run src =
-    match
-      Result.(
-        Scanner.scan src >>= Parser.parse >>= fun s ->
-        Interpreter.execute env s |> exec_to_result)
-    with
-    | Error e -> Stdio.prerr_endline (Errors.to_string e src)
-    | _ -> ()
-  in
   let valid_file = Stdlib.Sys.(file_exists path && is_regular_file path) in
-  if not valid_file then err "'%s' does not exists or is not a valid file" path
-  else
-    In_channel.with_open_text path (fun in_channel ->
-        In_channel.input_all in_channel |> run)
+  if not valid_file then err "'%s' does not exists or is not a valid file" path;
+  let runtime = Runtime.create () in
+  In_channel.with_open_text path (fun in_channel ->
+      let src = In_channel.input_all in_channel in
+      match Runtime.run runtime src with
+      | Error e -> Stdio.prerr_endline (Errors.to_string e src)
+      | Ok _ -> ())
 
 let repl () =
   LNoise.catch_break false;
-  let env = Environment.global () in
+  let runtime = Runtime.create () in
   let continue = ref true in
   while !continue do
     match LNoise.linenoise "> " with
@@ -42,12 +29,7 @@ let repl () =
     | Some line ->
         ignore (LNoise.history_add line);
         let response =
-          match
-            Result.(
-              ( Scanner.scan line >>= Parser.parse >>= fun s ->
-                Interpreter.execute env s |> exec_to_result )
-              >>= fun values -> Ok (List.last_exn values))
-          with
+          match Runtime.run runtime line with
           | Error e -> "Error: " ^ Errors.to_string e line
           | Ok value -> "~> " ^ Value.to_string value
         in

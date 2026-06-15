@@ -69,7 +69,7 @@ module BinaryOperator = struct
 end
 
 module UnaryOperator = struct
-  type t = Minus | Bang
+  type t = Minus | Bang [@@deriving sexp, compare, hash]
 
   (** TODO: should this be an opt instead of throwing? Is there a legit case? *)
   let of_token (t : Token.t) =
@@ -82,7 +82,7 @@ module UnaryOperator = struct
 end
 
 module LogicalOperator = struct
-  type t = And | Or
+  type t = And | Or [@@deriving sexp, compare, hash]
 
   let of_token (t : Token.t) =
     match t.node with

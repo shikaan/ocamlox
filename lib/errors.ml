@@ -12,6 +12,7 @@ type t =
   | TooManyArguments of { line : int; max : int }
   | NotCallable of { line : int }
   | InvalidArity of { got : int; expected : int; line : int }
+  | RecursiveInitialization of { line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -52,3 +53,6 @@ let to_string e src =
   | InvalidArity { got; expected; line } ->
       Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
         expected line (get_srcline line)
+  | RecursiveInitialization { line } ->
+      Printf.sprintf "Cannot read variable in its own initializer\n%2d | %s"
+        line (get_srcline line)

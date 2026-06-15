@@ -14,7 +14,7 @@ let scan src =
     if pos < String.length src then Some src.[pos] else None
   in
   let read () = Option.map (peek ()) ~f:(fun c -> Int.incr pos; c) in
-  let tok t : Token.t option = Some { node = t; line = !line } in
+  let tok t : Token.t option = Some (Located.create t !line) in
 
   let scan_token () =
     let match_next next =
@@ -40,10 +40,9 @@ let scan src =
         | Some '"' ->
             Ok
               (Some
-                 {
-                   Located.node = Token.String (Buffer.contents buf);
-                   line = start_line;
-                 })
+                 (Located.create
+                    (Token.String (Buffer.contents buf))
+                    start_line))
         | Some '\n' -> Int.incr line; Buffer.add_char buf '\n'; loop ()
         | Some c -> Buffer.add_char buf c; loop ()
         | None ->
@@ -143,7 +142,7 @@ let scan src =
     scan_token () >>= function
     | None -> loop tokens (* keep going *)
     | Some { node = Token.EOF; line } ->
-        Ok (List.rev (Located.{ node = Token.EOF; line } :: tokens))
+        Ok (List.rev (Located.create Token.EOF line :: tokens))
     | Some token -> loop (token :: tokens)
   in
   loop []

@@ -39,15 +39,15 @@ let parse tokens =
       | ({ node = Token.Nil } as t) ->
           Int.incr pos;
           let value = Literal.of_token t in
-          Ok Located.{ node = Literal { value }; line = t.line }
+          Ok (Located.create (Literal { value }) t.line)
       | { node = Token.Identifier name; line } ->
           Int.incr pos;
-          Ok Located.{ node = Variable { name }; line }
+          Ok (Located.create (Variable { name }) line)
       | { node = Token.LeftParen; line } ->
           Int.incr pos;
           expression () >>= fun expr ->
           expect_exn Token.RightParen >>= fun _ ->
-          Ok Located.{ node = Grouping { expr }; line }
+          Ok (Located.create (Grouping { expr }) line)
       | { node = k; line } -> invalid_expression k "literal" line
     and call () =
       primary () >>= fun callee ->
@@ -56,7 +56,7 @@ let parse tokens =
         | { node = Token.LeftParen; line } ->
             Int.incr pos;
             arguments () >>= fun args ->
-            loop Located.{ node = Call { callee = last; args }; line }
+            loop (Located.create (Call { callee = last; args }) line)
         | _ -> Ok last
       in
       loop callee
@@ -84,7 +84,7 @@ let parse tokens =
           Int.incr pos;
           unary () >>= fun right ->
           let operator = UnaryOperator.of_token t in
-          Ok Located.{ node = Unary { operator; right }; line = t.line }
+          Ok (Located.create (Unary { operator; right }) t.line)
       | _ -> call ()
     and binary inner tokens =
       let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
@@ -95,7 +95,7 @@ let parse tokens =
             Int.incr pos;
             inner () >>= fun right ->
             let operator = BinaryOperator.of_token tok in
-            loop Located.{ node = Binary { left; operator; right }; line }
+            loop (Located.create (Binary { left; operator; right }) line)
         | _ -> Ok left
       in
       inner () >>= loop
@@ -113,7 +113,7 @@ let parse tokens =
           ternary () >>= fun mid ->
           expect_exn Token.Colon >>= fun _ ->
           ternary () >>= fun right ->
-          Ok Located.{ node = Ternary { left; mid; right }; line }
+          Ok (Located.create (Ternary { left; mid; right }) line)
       | _ -> Ok left
     and logic_and () =
       ternary () >>= fun left ->
@@ -123,8 +123,7 @@ let parse tokens =
           ternary () >>= fun right ->
           let operator = LogicalOperator.And in
           Ok
-            Located.
-              { node = Expression.Logical { left; operator; right }; line }
+            (Located.create (Expression.Logical { left; operator; right }) line)
       | _ -> Ok left
     and logic_or () =
       logic_and () >>= fun left ->
@@ -134,8 +133,7 @@ let parse tokens =
           logic_and () >>= fun right ->
           let operator = LogicalOperator.Or in
           Ok
-            Located.
-              { node = Expression.Logical { left; operator; right }; line }
+            (Located.create (Expression.Logical { left; operator; right }) line)
       | _ -> Ok left
     and assignment () =
       logic_or () >>= fun expr ->
@@ -145,7 +143,7 @@ let parse tokens =
           assignment () >>= fun value ->
           match expr with
           | { node = Expression.Variable { name } } ->
-              Ok Located.{ node = Expression.Assignment { name; value }; line }
+              Ok (Located.create (Expression.Assignment { name; value }) line)
           | _ -> Error (InvalidAssignment { line }))
       | _ -> Ok expr
     and comma () = binary assignment Token.[ Comma ] in
@@ -154,7 +152,7 @@ let parse tokens =
   in
 
   let rec declaration () =
-    let nil line = Located.{ line; node = Literal { value = Literal.Nil } } in
+    let nil line = Located.create (Literal { value = Literal.Nil }) line in
     let block () =
       let rec loop statements =
         match peek_exn () with

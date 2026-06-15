@@ -225,43 +225,46 @@ let assert_scan_lines (src : string) expected =
     match l with
     | Ok l ->
         List.fold_left
-          (fun a { node; line } ->
+          (fun a (node, line) ->
             a ^ to_string node ^ "@" ^ string_of_int line ^ ", ")
           "[" l
         ^ "]"
     | Error e -> Errors.to_string e src
   in
-  assert_equal ~printer:print expected (Scanner.scan src)
+  let actual =
+    Result.map (List.map (fun { node; line; _ } -> (node, line))) (Scanner.scan src)
+  in
+  assert_equal ~printer:print expected actual
 
 let line_numbers =
   "line numbers"
   >::: [
          ( "single token on line 1" >:: fun _ ->
            assert_scan_lines "("
-             (Ok [ { node = LeftParen; line = 1 }; { node = EOF; line = 1 } ])
+             (Ok [ (LeftParen, 1); (EOF, 1) ])
          );
          ( "token on line 2" >:: fun _ ->
            assert_scan_lines "\n("
-             (Ok [ { node = LeftParen; line = 2 }; { node = EOF; line = 2 } ])
+             (Ok [ (LeftParen, 2); (EOF, 2) ])
          );
          ( "tokens across lines" >:: fun _ ->
            assert_scan_lines "(\n)"
              (Ok
                 [
-                  { node = LeftParen; line = 1 };
-                  { node = RightParen; line = 2 };
-                  { node = EOF; line = 2 };
+                  (LeftParen, 1);
+                  (RightParen, 2);
+                  (EOF, 2);
                 ]) );
          ( "multiline string token tracks opening line" >:: fun _ ->
            assert_scan_lines "\"foo\nbar\""
              (Ok
                 [
-                  { node = String "foo\nbar"; line = 1 };
-                  { node = EOF; line = 2 };
+                  (String "foo\nbar", 1);
+                  (EOF, 2);
                 ]) );
          ( "token after comment retains correct line" >:: fun _ ->
            assert_scan_lines "// comment\n("
-             (Ok [ { node = LeftParen; line = 2 }; { node = EOF; line = 2 } ])
+             (Ok [ (LeftParen, 2); (EOF, 2) ])
          );
        ]
 

@@ -2,7 +2,7 @@ open OUnit2
 open Ocamlox
 open Expression
 
-let loc node = Located.{ node; line = 0 }
+let loc node = Located.{ node; line = 0; id = 0 }
 
 let assert_parse (src : string) (expected : (Statement.t list, Errors.t) result)
     =
@@ -760,12 +760,21 @@ let var_decl =
              (Ok
                 [
                   Statement.Var
-                    { name = "x"; value = loc (Literal { value = Literal.Number 1.0 }) };
+                    {
+                      name = "x";
+                      value = loc (Literal { value = Literal.Number 1.0 });
+                    };
                 ]) );
          ( "without initializer defaults to nil" >:: fun _ ->
            assert_parse "var x;"
-             (Ok [ Statement.Var { name = "x"; value = loc (Literal { value = Literal.Nil }) } ])
-         );
+             (Ok
+                [
+                  Statement.Var
+                    {
+                      name = "x";
+                      value = loc (Literal { value = Literal.Nil });
+                    };
+                ]) );
          ( "missing identifier" >:: fun _ ->
            assert_parse "var 1;"
              (Error
@@ -819,7 +828,8 @@ let logical =
                               loc
                                 (Logical
                                    {
-                                     left = loc (Literal { value = Literal.True });
+                                     left =
+                                       loc (Literal { value = Literal.True });
                                      operator = LogicalOperator.And;
                                      right =
                                        loc (Literal { value = Literal.False });
@@ -954,7 +964,8 @@ let for_loop =
                         loc
                           (Binary
                              {
-                               left = loc (Literal { value = Literal.Number 1.0 });
+                               left =
+                                 loc (Literal { value = Literal.Number 1.0 });
                                operator = BinaryOperator.Range;
                                right =
                                  loc (Literal { value = Literal.Number 2.0 });
@@ -1010,7 +1021,8 @@ let for_loop =
          ( "missing body brace" >:: fun _ ->
            assert_parse "for var i in 1..2"
              (Error
-                (Errors.UnterminatedStatement { line = 1; got = "EOF"; expected = "{" })) );
+                (Errors.UnterminatedStatement
+                   { line = 1; got = "EOF"; expected = "{" })) );
        ]
 
 let call =
@@ -1023,10 +1035,7 @@ let call =
                   Statement.Expression
                     (loc
                        (Call
-                          {
-                            callee = loc (Variable { name = "f" });
-                            args = [];
-                          }));
+                          { callee = loc (Variable { name = "f" }); args = [] }));
                 ]) );
          ( "one arg" >:: fun _ ->
            assert_parse "f(1);"
@@ -1037,7 +1046,8 @@ let call =
                        (Call
                           {
                             callee = loc (Variable { name = "f" });
-                            args = [ loc (Literal { value = Literal.Number 1. }) ];
+                            args =
+                              [ loc (Literal { value = Literal.Number 1. }) ];
                           }));
                 ]) );
          ( "multiple args" >:: fun _ ->
@@ -1076,8 +1086,9 @@ let call =
                 ]) );
          ( "too many arguments" >:: fun _ ->
            let args = String.concat "," (List.init 256 (fun _ -> "1")) in
-           assert_parse ("f(" ^ args ^ ");")
-           (Error (Errors.TooManyArguments { max = 255; line = 1 })) );
+           assert_parse
+             ("f(" ^ args ^ ");")
+             (Error (Errors.TooManyArguments { max = 255; line = 1 })) );
        ]
 
 let function_decl =
@@ -1090,8 +1101,9 @@ let function_decl =
          ( "one param" >:: fun _ ->
            assert_parse "fn f(x) {}"
              (Ok
-                [ Statement.Function { name = "f"; params = [ "x" ]; body = [] } ])
-         );
+                [
+                  Statement.Function { name = "f"; params = [ "x" ]; body = [] };
+                ]) );
          ( "multiple params" >:: fun _ ->
            assert_parse "fn f(a, b, c) {}"
              (Ok
