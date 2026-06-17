@@ -18,7 +18,8 @@ equality    ::=  comparison ( ( '!=' | '==' ) comparison )*
 comparison  ::=  term ( ( '>' | '>=' | '<' | '<=' ) term )* 
 term        ::=  factor ( ( '-' | '+' ) factor )* 
 factor      ::=  unary ( ( '/' | '*' ) unary )* 
-unary       ::=  ( '!' | '-' ) unary | call | inst
+unary       ::=  ( '!' | '-' ) unary | update
+update      ::=  ( call | inst ) ( 'with' '{' ifields? '}' )?
 call        ::=  primary ( '(' arguments? ')' | '.' IDENTIFIER )* 
   arguments ::=  assignment (',' assignment )* 
 inst        ::=  IDENTIFIER '.{' ifields? '}' 
