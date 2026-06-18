@@ -112,6 +112,9 @@ let scan src =
     | Some '<' -> Ok (twochar_op '=' Token.LessEqual Token.Less)
     | Some '>' -> Ok (twochar_op '=' Token.GreaterEqual Token.Greater)
     | Some '/' -> Ok (if match_next '/' then skip_line () else tok Token.Slash)
+    | Some '#' ->
+        if match_next '{' then Ok (tok Token.Instantiation)
+        else Error (Errors.UnexpectedToken { line = !line; token = '#' })
     | Some ' ' | Some '\r' | Some '\t' -> Ok None
     | Some '\n' -> Int.incr line; Ok None
     | Some '"' -> string ()
@@ -119,7 +122,7 @@ let scan src =
     | Some c when is_word_start_char c -> (
         match word c with
         | "and" -> Ok (tok Token.And)
-        | "class" -> Ok (tok Token.Class)
+        | "struct" -> Ok (tok Token.Struct)
         | "else" -> Ok (tok Token.Else)
         | "false" -> Ok (tok Token.False)
         | "for" -> Ok (tok Token.For)
@@ -129,8 +132,7 @@ let scan src =
         | "or" -> Ok (tok Token.Or)
         | "print" -> Ok (tok Token.Print)
         | "return" -> Ok (tok Token.Return)
-        | "super" -> Ok (tok Token.Super)
-        | "this" -> Ok (tok Token.This)
+        | "with" -> Ok (tok Token.With)
         | "true" -> Ok (tok Token.True)
         | "var" -> Ok (tok Token.Var)
         | "in" -> Ok (tok Token.In)

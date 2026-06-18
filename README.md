@@ -22,7 +22,7 @@ unary       ::=  ( '!' | '-' ) unary | update
 update      ::=  ( call | inst ) ( 'with' '{' ifields? '}' )?
 call        ::=  primary ( '(' arguments? ')' | '.' IDENTIFIER )* 
   arguments ::=  assignment (',' assignment )* 
-inst        ::=  IDENTIFIER '.{' ifields? '}' 
+inst        ::=  IDENTIFIER '#{' ifields? '}' 
   ifields   ::=  field (';' field )* 
   field     ::=  IDENTIFIER '=' expression 
 primary     ::=  NUMBER | STRING | 'true' | 'false' | 'nil' | '(' expression ')'

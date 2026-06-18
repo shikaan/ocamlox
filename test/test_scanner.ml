@@ -64,6 +64,7 @@ let operators =
          ( "greater equal" >:: fun _ ->
            assert_scan ">=" (Ok [ GreaterEqual; EOF ]) );
          ("range" >:: fun _ -> assert_scan ".." (Ok [ Range; EOF ]));
+         ("instantiation" >:: fun _ -> assert_scan "#{" (Ok [ Instantiation; EOF ]));
        ]
 
 let newlines =
@@ -163,7 +164,7 @@ let keywords =
   "keywords"
   >::: [
          ("and" >:: fun _ -> assert_scan "and" (Ok [ And; EOF ]));
-         ("class" >:: fun _ -> assert_scan "class" (Ok [ Class; EOF ]));
+         ("struct" >:: fun _ -> assert_scan "struct" (Ok [ Struct; EOF ]));
          ("else" >:: fun _ -> assert_scan "else" (Ok [ Else; EOF ]));
          ("false" >:: fun _ -> assert_scan "false" (Ok [ False; EOF ]));
          ("for" >:: fun _ -> assert_scan "for" (Ok [ For; EOF ]));
@@ -174,8 +175,7 @@ let keywords =
          ("or" >:: fun _ -> assert_scan "or" (Ok [ Or; EOF ]));
          ("print" >:: fun _ -> assert_scan "print" (Ok [ Print; EOF ]));
          ("return" >:: fun _ -> assert_scan "return" (Ok [ Return; EOF ]));
-         ("super" >:: fun _ -> assert_scan "super" (Ok [ Super; EOF ]));
-         ("this" >:: fun _ -> assert_scan "this" (Ok [ This; EOF ]));
+         ("with" >:: fun _ -> assert_scan "with" (Ok [ With; EOF ]));
          ("true" >:: fun _ -> assert_scan "true" (Ok [ True; EOF ]));
          ("var" >:: fun _ -> assert_scan "var" (Ok [ Var; EOF ]));
          ( "identifier" >:: fun _ ->
