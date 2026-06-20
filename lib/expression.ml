@@ -105,7 +105,8 @@ and expr =
   | Unary of { operator : UnaryOperator.t; right : t }
   | Logical of { left : t; operator : LogicalOperator.t; right : t }
   | Call of { callee : t; args : t list }
-  | StructCreate of { name : t; fields : (string * t) list }
+  | CreateRecord of { name : t; fields : (string * t) list }
+  | AccessRecord of { record : t; field : string }
 
 let rec to_string { Located.node; _ } =
   match node with
@@ -130,7 +131,8 @@ let rec to_string { Located.node; _ } =
   | Call { callee; args } ->
       Printf.sprintf "%s(%s)" (to_string callee)
         (List.map args ~f:to_string |> String.concat ~sep:", ")
-  | StructCreate { name; fields } ->
+  | CreateRecord { name; fields } ->
       Printf.sprintf "%s #{ %s }" (to_string name)
         (List.map fields ~f:(fun (k, v) -> k ^ ": " ^ to_string v)
         |> String.concat ~sep:", ")
+  | AccessRecord { field } -> Printf.sprintf ".%s" field

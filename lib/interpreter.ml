@@ -2,9 +2,9 @@ open Base
 open Expression
 open Control
 
-let rec execute environment locals statements =
+let rec execute environment lineage statements =
   let rec lookup environment name (expression : Expression.expr Located.t) =
-    match Lineage.get_by_expression locals expression with
+    match Lineage.get_by_expression lineage expression with
     | None -> Error (Errors.UndefinedVariable { name; line = expression.line })
     | Some distance ->
         Environment.get_at environment name distance expression.line
@@ -84,7 +84,7 @@ let rec execute environment locals statements =
 
     let assignment env name value =
       interpret env value >>= fun value' ->
-      (match Lineage.get_by_expression locals expr with
+      (match Lineage.get_by_expression lineage expr with
         | None -> Error (Errors.UndefinedVariable { name; line = value.line })
         | Some distance ->
             Environment.assign_at env name value' distance value.line)
@@ -113,7 +113,7 @@ let rec execute environment locals statements =
               Control.traverse (interpret env) args
               >>= fn |> Control.handle_return
         | _ -> Throw (Errors.NotCallable { line }))
-    | StructCreate { name; fields } -> (
+    | CreateRecord { name; fields } -> (
         let line = expr.line in
         interpret env name >>= function
         | Value.Struct { fields = sfields } -> (
@@ -131,6 +131,12 @@ let rec execute environment locals statements =
                 then Normal (Value.Record record)
                 else Throw (Errors.InvalidRecord { line }))
         | _ -> Throw (Errors.NotStruct { line }))
+    | AccessRecord { record; field } -> (
+        let line = expr.line in
+        interpret env record >>= function
+        | Value.Record fields ->
+            Normal (Option.value (Hashtbl.find fields field) ~default:Value.Nil)
+        | _ -> Throw (Errors.NotStruct { line }))
   in
   let rec execute_one env = function
     | Statement.Print expr ->
@@ -144,23 +150,23 @@ let rec execute environment locals statements =
         Normal Value.Nil
     | Statement.Block statements' ->
         let inner = Environment.create ~parent:env () in
-        execute inner locals statements' >>= fun _ -> Normal Value.Nil
+        execute inner lineage statements' >>= fun _ -> Normal Value.Nil
     | Statement.If { condition; then_branch; else_branch } -> (
         let inner = Environment.create ~parent:env () in
         interpret inner condition >>= fun cond ->
         if Value.is_truthy cond then
-          execute inner locals then_branch >>= fun _ -> Normal Value.Nil
+          execute inner lineage then_branch >>= fun _ -> Normal Value.Nil
         else
           match else_branch with
           | Some statement ->
-              execute inner locals statement >>= fun _ -> Normal Value.Nil
+              execute inner lineage statement >>= fun _ -> Normal Value.Nil
           | None -> Normal Value.Nil)
     | Statement.For { condition; body } ->
         let inner = Environment.create ~parent:env () in
         let rec loop () =
           interpret inner condition >>= fun cond ->
           if Value.is_truthy cond then
-            execute inner locals body >>= fun _ -> loop ()
+            execute inner lineage body >>= fun _ -> loop ()
           else Normal Value.Nil
         in
         loop ()
@@ -177,7 +183,7 @@ let rec execute environment locals statements =
               if not (continue i) then Normal Value.Nil
               else begin
                 Environment.set inner var (Value.Number i);
-                execute inner locals body >>= fun _ -> loop Float.(i + step)
+                execute inner lineage body >>= fun _ -> loop Float.(i + step)
               end
             in
             loop a
@@ -191,7 +197,7 @@ let rec execute environment locals statements =
           (* using _exn because invocation does the length check *)
           List.iter2_exn params args ~f:(fun name value ->
               Environment.set inner name value);
-          execute inner locals body
+          execute inner lineage body
         in
         let value = Value.Function { arity = List.length params; fn } in
         Environment.set env name value;

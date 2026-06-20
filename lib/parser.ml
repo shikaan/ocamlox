@@ -15,7 +15,7 @@ let parse tokens =
     let got = Token.to_string got in
     Error (InvalidExpression { line; got; expected })
   in
-  
+
   let invalid_declaration got expected line =
     let got = Token.to_string got in
     Error (InvalidExpression { line; got; expected })
@@ -93,7 +93,15 @@ let parse tokens =
         | { node = Token.Record; line } ->
             Int.incr pos;
             list field Token.RightBrace >>= fun fields ->
-            Ok (Located.create (StructCreate { name = last; fields }) line)
+            Ok (Located.create (CreateRecord { name = last; fields }) line)
+        | { node = Token.Dot; line } -> (
+            Int.incr pos;
+            match peek_exn () with
+            | { node = Token.Identifier field; line } ->
+                Int.incr pos;
+                loop
+                  (Located.create (AccessRecord { record = last; field }) line)
+            | { node = k; line } -> invalid_expression k "identifier" line)
         | _ -> Ok last
       in
       loop callee
@@ -310,12 +318,12 @@ let parse tokens =
     in
     let struc line =
       Int.incr pos;
-      match peek_exn () with 
-      | { node = Token.Identifier name } -> 
+      match peek_exn () with
+      | { node = Token.Identifier name } ->
           Int.incr pos;
           expect_exn Token.LeftBrace >>= fun _ ->
           list identifier Token.RightBrace >>= fun fields ->
-          Ok (Some (Statement.Struct { name; fields} ))
+          Ok (Some (Statement.Struct { name; fields }))
       | { node = k; line } -> invalid_declaration k "identifier" line
     in
 

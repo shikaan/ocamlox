@@ -13,6 +13,7 @@ type t =
   | TooManyArguments of { line : int; max : int }
   | NotCallable of { line : int }
   | NotStruct of { line : int }
+  | NotRecord of { line : int }
   | InvalidArity of { got : int; expected : int; line : int }
   | RecursiveInitialization of { line : int }
   | InvalidField of { line : int }
@@ -58,7 +59,11 @@ let to_string e src =
       Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s" line
         (get_srcline line)
   | NotStruct { line } ->
-      Printf.sprintf "Attempting to instantiate a non-struct value at\n%2d | %s" line
+      Printf.sprintf "Attempting to instantiate a non-struct value at\n%2d | %s"
+        line (get_srcline line)
+  | NotRecord { line } ->
+      Printf.sprintf
+        "Attempting to access field of a non-record value at\n%2d | %s" line
         (get_srcline line)
   | InvalidArity { got; expected; line } ->
       Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
@@ -67,8 +72,8 @@ let to_string e src =
       Printf.sprintf "Cannot read variable in its own initializer\n%2d | %s"
         line (get_srcline line)
   | InvalidField { line } ->
-      Printf.sprintf "Invalid field declaration at\n%2d | %s"
-        line (get_srcline line)
+      Printf.sprintf "Invalid field declaration at\n%2d | %s" line
+        (get_srcline line)
   | InvalidRecord { line } ->
-      Printf.sprintf "Invalid record initialization at\n%2d | %s"
-        line (get_srcline line)
+      Printf.sprintf "Invalid record initialization at\n%2d | %s" line
+        (get_srcline line)
