@@ -27,7 +27,9 @@ and kind =
   | String of string
   | Number of float
   | And
-  | Class
+  | Struct
+  | With
+  | Instantiation
   | Else
   | False
   | Fun
@@ -38,8 +40,6 @@ and kind =
   | Or
   | Print
   | Return
-  | Super
-  | This
   | True
   | Var
   | EOF
@@ -69,7 +69,6 @@ let to_string = function
   | Less -> "<"
   | LessEqual -> "<="
   | And -> "and"
-  | Class -> "class"
   | Else -> "else"
   | False -> "false"
   | Fun -> "fn"
@@ -79,8 +78,6 @@ let to_string = function
   | Or -> "or"
   | Print -> "print"
   | Return -> "return"
-  | Super -> "super"
-  | This -> "this"
   | True -> "true"
   | Var -> "var"
   | EOF -> "EOF"
@@ -89,3 +86,6 @@ let to_string = function
   | Number n -> string_of_float n
   | Range -> ".."
   | In -> "in"
+  | Struct -> "struct"
+  | With -> "with"
+  | Instantiation -> "#{"
