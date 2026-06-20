@@ -7,6 +7,8 @@ type t =
   | String of string
   | Range of float * float
   | Function of { arity : int; fn : t list -> (t, Errors.t, t) Control.t }
+  | Struct of string list
+  | Record of (string, t) Hashtbl.t
 
 let of_literal = function
   | Expression.Literal.String s -> String s
@@ -20,9 +22,10 @@ let to_string = function
   | Boolean t -> Bool.to_string t
   | Number n -> Float.to_string n
   | String s -> "\"" ^ s ^ "\""
-  | Range (start, finish) ->
-      Float.(to_string start ^ ".." ^ to_string finish)
+  | Range (start, finish) -> Float.(to_string start ^ ".." ^ to_string finish)
   | Function _ -> "<function>"
+  | Struct _ -> "<struct>"
+  | Record _ -> "<record>"
 
 let to_range = function
   | Range (a, b) -> Some (a, b)
@@ -31,7 +34,7 @@ let to_range = function
 
 let is_truthy = function Boolean b -> b | Nil -> false | _ -> true
 
-let is_equal a b =
+let rec equal a b =
   match (a, b) with
   | Nil, Nil -> true
   | Nil, _ -> false
@@ -48,4 +51,10 @@ let is_equal a b =
   | Function a, Function b -> Stdlib.( == ) a.fn b.fn
   | Function _, _ -> false
   | _, Function _ -> false
+  | Struct a, Struct b -> List.equal String.equal a b
+  | Struct _, _ -> false
+  | _, Struct _ -> false
+  | Record a, Record b -> Hashtbl.equal equal a b
+  | Record _, _ -> false
+  | _, Record _ -> false
   | String a, String b -> String.( = ) a b

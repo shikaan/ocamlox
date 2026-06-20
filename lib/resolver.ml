@@ -47,7 +47,10 @@ let resolve stmts lineage scopes =
       | { node = Expression.Literal _ } -> Ok ()
       | { node = Expression.Ternary { left; mid; right } } ->
           expression left >>= fun _ ->
-          expression mid >>= fun _ -> expression right)
+          expression mid >>= fun _ -> expression right
+      | { node = Expression.StructCreate { name; fields }; line } ->
+          expression name >>= fun _ ->
+          List.fold_result fields ~init:() ~f:(fun _ (_, a) -> expression a))
   in
 
   let rec statement = function
@@ -60,6 +63,7 @@ let resolve stmts lineage scopes =
         _if condition then_branch else_branch
     | Statement.For { condition; body } -> _for condition body
     | Statement.ForRange { var; body } -> _for_range var body
+    | Statement.Struct {name; fields} -> _struct name fields
   and statements = function
     | [] -> Ok ()
     | head :: rest -> statement head >>= fun _ -> statements rest
@@ -90,10 +94,10 @@ let resolve stmts lineage scopes =
     declare var;
     define var;
     statements body >>= fun _ -> Ok (Scope.finish scopes)
+  and _struct name fields =
+    declare name;
+    Ok (define name)
   in
 
-  (* global scope *)
-  (* Scope.start scopes; *)
   statements stmts >>= fun _ ->
-  (* Scope.finish scopes; *)
   Ok ()

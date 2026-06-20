@@ -15,6 +15,11 @@ let parse tokens =
     let got = Token.to_string got in
     Error (InvalidExpression { line; got; expected })
   in
+  
+  let invalid_declaration got expected line =
+    let got = Token.to_string got in
+    Error (InvalidExpression { line; got; expected })
+  in
 
   let unterminated_statement got expected line =
     let got = Token.to_string got in
@@ -27,6 +32,34 @@ let parse tokens =
     | { node; line } ->
         let expected' = Token.to_string expected in
         invalid_expression node expected' line
+  in
+
+  (* Parses a comma-separated list of return-type-of `item` until `delimiter` *)
+  let list item delimiter =
+    match peek_exn () with
+    | { node } when Token.equal node delimiter -> Int.incr pos; Ok []
+    | _ ->
+        let rec loop args =
+          item () >>= fun arg ->
+          match peek_exn () with
+          | { node = Token.Comma } when List.length args < max_args - 1 ->
+              Int.incr pos;
+              loop (arg :: args)
+          | { node = Token.Comma; line } ->
+              Error (Errors.TooManyArguments { line; max = max_args })
+          | { node } when Token.equal node delimiter ->
+              Int.incr pos;
+              Ok (List.rev (arg :: args))
+          | { node = k; line } ->
+              invalid_expression k (Token.to_string delimiter ^ " or ,") line
+        in
+        loop []
+  in
+
+  let identifier () =
+    match peek_exn () with
+    | { node = Token.Identifier s } -> Int.incr pos; Ok s
+    | { node; line } -> unterminated_statement node "identifier" line
   in
 
   let rec expression () =
@@ -49,35 +82,28 @@ let parse tokens =
           expect_exn Token.RightParen >>= fun _ ->
           Ok (Located.create (Grouping { expr }) line)
       | { node = k; line } -> invalid_expression k "literal" line
-    and call () =
+    and postfix () =
       primary () >>= fun callee ->
       let rec loop last =
         match peek_exn () with
         | { node = Token.LeftParen; line } ->
             Int.incr pos;
-            arguments () >>= fun args ->
+            list assignment Token.RightParen >>= fun args ->
             loop (Located.create (Call { callee = last; args }) line)
+        | { node = Token.Record; line } ->
+            Int.incr pos;
+            list field Token.RightBrace >>= fun fields ->
+            Ok (Located.create (StructCreate { name = last; fields }) line)
         | _ -> Ok last
       in
       loop callee
-    and arguments () =
+    and field () =
       match peek_exn () with
-      | { node = Token.RightParen; line } -> Int.incr pos; Ok []
-      | _ ->
-          let rec loop args =
-            assignment () >>= fun arg ->
-            match peek_exn () with
-            | { node = Token.Comma } when List.length args < max_args - 1 ->
-                Int.incr pos;
-                loop (arg :: args)
-            | { node = Token.Comma; line } ->
-                Error (Errors.TooManyArguments { line; max = max_args })
-            | { node = Token.RightParen; line } ->
-                Int.incr pos;
-                Ok (List.rev (arg :: args))
-            | { node = k; line } -> invalid_expression k ") or ," line
-          in
-          loop []
+      | { node = Token.Identifier ident; line } ->
+          Int.incr pos;
+          expect_exn Token.Colon >>= fun _ ->
+          assignment () >>= fun value -> Ok (ident, value)
+      | { line } -> Error (InvalidField { line })
     and unary () =
       match peek_exn () with
       | ({ node = Token.Bang } as t) | ({ node = Token.Minus } as t) ->
@@ -85,7 +111,7 @@ let parse tokens =
           unary () >>= fun right ->
           let operator = UnaryOperator.of_token t in
           Ok (Located.create (Unary { operator; right }) t.line)
-      | _ -> call ()
+      | _ -> postfix ()
     and binary inner tokens =
       let cmp (t : Token.t) = List.mem tokens t.node ~equal:Token.equal in
       let rec loop left =
@@ -179,6 +205,24 @@ let parse tokens =
             | { node; line } -> unterminated_statement node ";" line)
       in
 
+      let _print () =
+        Int.incr pos;
+        stmt (fun v -> Statement.Print v)
+      in
+
+      let _return () =
+        Int.incr pos;
+        match peek_exn () with
+        | { node = Token.Semicolon } ->
+            Int.incr pos; Ok (Some (Statement.Return None))
+        | _ -> stmt (fun v -> Statement.Return (Some v))
+      in
+
+      let _block () =
+        Int.incr pos;
+        block () >>= fun block -> Ok (Some (Statement.Block block))
+      in
+
       let _if () =
         Int.incr pos;
         expression () >>= fun condition ->
@@ -229,20 +273,11 @@ let parse tokens =
       in
 
       match peek_exn () with
-      | { node = Token.Print } ->
-          Int.incr pos;
-          stmt (fun v -> Statement.Print v)
-      | { node = Token.Return } -> (
-          Int.incr pos;
-          match peek_exn () with
-          | { node = Token.Semicolon } ->
-              Int.incr pos; Ok (Some (Statement.Return None))
-          | _ -> stmt (fun v -> Statement.Return (Some v)))
+      | { node = Token.Print } -> _print ()
+      | { node = Token.Return } -> _return ()
       | { node = Token.If } -> _if ()
       | { node = Token.For } -> _for ()
-      | { node = Token.LeftBrace } ->
-          Int.incr pos;
-          block () >>= fun block -> Ok (Some (Statement.Block block))
+      | { node = Token.LeftBrace } -> _block ()
       | _ -> stmt (fun v -> Statement.Expression v)
     in
     let var line =
@@ -259,41 +294,35 @@ let parse tokens =
           | _ ->
               expect_exn Token.Semicolon >>= fun _ ->
               Ok (Some (Statement.Var { name; value = nil line })))
-      | { node = k; line } -> invalid_expression k "identifier" line
+      | { node = k; line } -> invalid_declaration k "identifier" line
     in
     let fn line =
-      let parameters () =
-        match peek_exn () with
-        | { node = Token.RightParen; line } -> Int.incr pos; Ok []
-        | _ ->
-            let rec loop args =
-              match peek_exn () with
-              | { node = Token.Comma } -> Int.incr pos; loop args
-              | { node = Token.Identifier s } ->
-                  Int.incr pos;
-                  loop (s :: args)
-              | { node = Token.RightParen } ->
-                  Int.incr pos;
-                  Ok (List.rev args)
-              | { node; line } -> unterminated_statement node ") or ," line
-            in
-            loop []
-      in
       Int.incr pos;
       match peek_exn () with
       | { node = Token.Identifier name } ->
           Int.incr pos;
           expect_exn Token.LeftParen >>= fun _ ->
-          parameters () >>= fun params ->
+          list identifier Token.RightParen >>= fun params ->
           expect_exn Token.LeftBrace >>= fun _ ->
           block () >>= fun body ->
           Ok (Some (Statement.Function { name; params; body }))
-      | { node = k; line } -> invalid_expression k "identifier" line
+      | { node = k; line } -> invalid_declaration k "identifier" line
+    in
+    let struc line =
+      Int.incr pos;
+      match peek_exn () with 
+      | { node = Token.Identifier name } -> 
+          Int.incr pos;
+          expect_exn Token.LeftBrace >>= fun _ ->
+          list identifier Token.RightBrace >>= fun fields ->
+          Ok (Some (Statement.Struct { name; fields} ))
+      | { node = k; line } -> invalid_declaration k "identifier" line
     in
 
     match peek_exn () with
     | { node = Token.Var; line } -> var line
     | { node = Token.Fun; line } -> fn line
+    | { node = Token.Struct; line } -> struc line
     | _ -> statement ()
   in
 

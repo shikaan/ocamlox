@@ -15,6 +15,7 @@ and t =
   | For of { condition : Expression.t; body : block }
   | ForRange of { var : string; range : Expression.t; body : block }
   | Function of { name : string; params : string list; body : block }
+  | Struct of { name : string; fields : string list }
   | Return of Expression.t Option.t
 
 let rec to_string ?(indent = 0) s =
@@ -61,3 +62,7 @@ let rec to_string ?(indent = 0) s =
       ^ Printf.sprintf "fn %s(%s) %s" name
           (String.concat params ~sep:", ")
           (to_string ~indent (Block body))
+  | Struct { name; fields } ->
+      prefix
+      ^ Printf.sprintf "struct %s { %s }" name
+          (String.concat fields ~sep:", ")

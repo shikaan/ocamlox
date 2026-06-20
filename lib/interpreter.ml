@@ -40,9 +40,9 @@ let rec execute environment locals statements =
       interpret env right >>= fun right' ->
       match operator with
       | BinaryOperator.EqualEqual ->
-          Normal (Value.Boolean (Value.is_equal left' right'))
+          Normal (Value.Boolean (Value.equal left' right'))
       | BinaryOperator.BangEqual ->
-          Normal (Value.Boolean (not (Value.is_equal left' right')))
+          Normal (Value.Boolean (not (Value.equal left' right')))
       | BinaryOperator.Comma -> Normal right'
       | BinaryOperator.Greater -> cmp left' right' Float.( > ) ">"
       | BinaryOperator.GreaterEqual -> cmp left' right' Float.( >= ) ">="
@@ -93,17 +93,15 @@ let rec execute environment locals statements =
     in
 
     match expr.node with
-    | Expression.Literal { value } -> Normal (Value.of_literal value)
-    | Expression.Grouping { expr } -> interpret env expr
-    | Expression.Unary { operator; right } -> unary operator right expr.line
-    | Expression.Ternary { left; mid; right } -> ternary left mid right
-    | Expression.Assignment { name; value } -> assignment env name value
-    | Expression.Variable { name } -> lookup env name expr |> Control.of_result
-    | Expression.Binary { operator; left; right } ->
-        binary operator left right expr.line
-    | Expression.Logical { operator; left; right } ->
-        logical operator left right expr.line
-    | Expression.Call { callee; args } -> (
+    | Literal { value } -> Normal (Value.of_literal value)
+    | Grouping { expr } -> interpret env expr
+    | Unary { operator; right } -> unary operator right expr.line
+    | Ternary { left; mid; right } -> ternary left mid right
+    | Assignment { name; value } -> assignment env name value
+    | Variable { name } -> lookup env name expr |> Control.of_result
+    | Binary { operator; left; right } -> binary operator left right expr.line
+    | Logical { operator; left; right } -> logical operator left right expr.line
+    | Call { callee; args } -> (
         let line = expr.line in
         interpret env callee >>= function
         | Value.Function { arity; fn } ->
@@ -115,6 +113,23 @@ let rec execute environment locals statements =
               Control.traverse (interpret env) args
               >>= fn |> Control.handle_return
         | _ -> Throw (Errors.NotCallable { line }))
+    | StructCreate { name; fields } -> (
+        let line = expr.line in
+        interpret env name >>= function
+        | Value.Struct declared -> (
+            Control.traverse
+              (fun (k, e) -> interpret env e >>= fun v -> Normal (k, v))
+              fields
+            >>= fun entries ->
+            match Hashtbl.of_alist (module String) entries with
+            | `Duplicate_key _ -> Throw (Errors.InvalidRecord { line })
+            | `Ok record ->
+                let sort = List.sort ~compare:String.compare in
+                if List.equal String.equal (sort declared)
+                     (sort (Hashtbl.keys record))
+                then Normal (Value.Record record)
+                else Throw (Errors.InvalidRecord { line }))
+        | _ -> Throw (Errors.NotStruct { line }))
   in
   let rec execute_one env = function
     | Statement.Print expr ->
@@ -182,5 +197,9 @@ let rec execute environment locals statements =
         Normal Value.Nil
     | Statement.Return (Some v) -> interpret env v >>= fun w -> Return w
     | Statement.Return None -> Return Value.Nil
+    | Statement.Struct { name; fields } ->
+        let value = Value.Struct fields in
+        Environment.set env name value;
+        Normal Value.Nil
   in
   Control.iter_last Value.Nil (execute_one environment) statements

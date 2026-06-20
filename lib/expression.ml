@@ -105,6 +105,7 @@ and expr =
   | Unary of { operator : UnaryOperator.t; right : t }
   | Logical of { left : t; operator : LogicalOperator.t; right : t }
   | Call of { callee : t; args : t list }
+  | StructCreate of { name : t; fields : (string * t) list }
 
 let rec to_string { Located.node; _ } =
   match node with
@@ -112,13 +113,11 @@ let rec to_string { Located.node; _ } =
       Printf.sprintf "%s ? %s : %s" (to_string left) (to_string mid)
         (to_string right)
   | Binary { left; operator; right } ->
-      Printf.sprintf "%s %s %s"
-        (to_string left) 
+      Printf.sprintf "%s %s %s" (to_string left)
         (BinaryOperator.to_string operator)
         (to_string right)
   | Logical { left; operator; right } ->
-      Printf.sprintf "%s %s %s"
-        (to_string left)
+      Printf.sprintf "%s %s %s" (to_string left)
         (LogicalOperator.to_string operator)
         (to_string right)
   | Grouping { expr } -> Printf.sprintf "(%s)" (to_string expr)
@@ -127,9 +126,11 @@ let rec to_string { Located.node; _ } =
   | Assignment { name; value } ->
       Printf.sprintf "%s = %s" name (to_string value)
   | Unary { operator; right } ->
-      Printf.sprintf "%s%s"
-        (UnaryOperator.to_string operator)
-        (to_string right)
+      Printf.sprintf "%s%s" (UnaryOperator.to_string operator) (to_string right)
   | Call { callee; args } ->
       Printf.sprintf "%s(%s)" (to_string callee)
         (List.map args ~f:to_string |> String.concat ~sep:", ")
+  | StructCreate { name; fields } ->
+      Printf.sprintf "%s #{ %s }" (to_string name)
+        (List.map fields ~f:(fun (k, v) -> k ^ ": " ^ to_string v)
+        |> String.concat ~sep:", ")

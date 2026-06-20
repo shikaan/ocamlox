@@ -36,7 +36,7 @@ primary     ::=  NUMBER | STRING | "true" | "false" | "nil" | "(" expression ")"
 program     ::=  declaration* EOF ;
 declaration ::=  fnDecl | varDecl | structDecl | statement ;
 
-structDecl  ::=  "struct" IDENTIFIER "{" ( IDENTIFIER ( "," IDENTIFIER )* )? "}" ";" ;
+structDecl  ::=  "struct" IDENTIFIER "{" ( IDENTIFIER ( "," IDENTIFIER )* )? "}" ;
 
 varDecl     ::=  "var" IDENTIFIER ( "=" expression )? ";" ;
 

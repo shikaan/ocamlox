@@ -6,13 +6,17 @@ type t =
   | InvalidNumber of { line : int; partial : string }
   | UnterminatedStatement of { line : int; got : string; expected : string }
   | InvalidExpression of { line : int; got : string; expected : string }
+  | InvalidDeclaration of { line : int; got : string; expected : string }
   | UnexpectedType of { line : int; operator : string }
   | UndefinedVariable of { line : int; name : string }
   | InvalidAssignment of { line : int }
   | TooManyArguments of { line : int; max : int }
   | NotCallable of { line : int }
+  | NotStruct of { line : int }
   | InvalidArity of { got : int; expected : int; line : int }
   | RecursiveInitialization of { line : int }
+  | InvalidField of { line : int }
+  | InvalidRecord of { line : int }
 
 let to_string e src =
   let noline = "..." in
@@ -36,6 +40,9 @@ let to_string e src =
   | InvalidExpression { line; got; expected } ->
       Printf.sprintf "Invalid expression: got %s, expected %s at\n%2d | %s" got
         expected line (get_srcline line)
+  | InvalidDeclaration { line; got; expected } ->
+      Printf.sprintf "Invalid declaration: got %s, expected %s at\n%2d | %s" got
+        expected line (get_srcline line)
   | UnexpectedType { operator; line } ->
       Printf.sprintf "Unexpected type for operator %s at\n%2d | %s" operator
         line (get_srcline line)
@@ -50,9 +57,18 @@ let to_string e src =
   | NotCallable { line } ->
       Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s" line
         (get_srcline line)
+  | NotStruct { line } ->
+      Printf.sprintf "Attempting to instantiate a non-struct value at\n%2d | %s" line
+        (get_srcline line)
   | InvalidArity { got; expected; line } ->
       Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
         expected line (get_srcline line)
   | RecursiveInitialization { line } ->
       Printf.sprintf "Cannot read variable in its own initializer\n%2d | %s"
+        line (get_srcline line)
+  | InvalidField { line } ->
+      Printf.sprintf "Invalid field declaration at\n%2d | %s"
+        line (get_srcline line)
+  | InvalidRecord { line } ->
+      Printf.sprintf "Invalid record initialization at\n%2d | %s"
         line (get_srcline line)
