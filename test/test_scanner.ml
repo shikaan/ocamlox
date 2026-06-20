@@ -64,7 +64,7 @@ let operators =
          ( "greater equal" >:: fun _ ->
            assert_scan ">=" (Ok [ GreaterEqual; EOF ]) );
          ("range" >:: fun _ -> assert_scan ".." (Ok [ Range; EOF ]));
-         ("instantiation" >:: fun _ -> assert_scan "#{" (Ok [ Instantiation; EOF ]));
+         ("instantiation" >:: fun _ -> assert_scan "#{" (Ok [ Record; EOF ]));
        ]
 
 let newlines =

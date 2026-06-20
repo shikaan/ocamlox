@@ -29,7 +29,7 @@ and kind =
   | And
   | Struct
   | With
-  | Instantiation
+  | Record
   | Else
   | False
   | Fun
@@ -88,4 +88,4 @@ let to_string = function
   | In -> "in"
   | Struct -> "struct"
   | With -> "with"
-  | Instantiation -> "#{"
+  | Record -> "#{"

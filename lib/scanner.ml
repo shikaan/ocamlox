@@ -113,7 +113,7 @@ let scan src =
     | Some '>' -> Ok (twochar_op '=' Token.GreaterEqual Token.Greater)
     | Some '/' -> Ok (if match_next '/' then skip_line () else tok Token.Slash)
     | Some '#' ->
-        if match_next '{' then Ok (tok Token.Instantiation)
+        if match_next '{' then Ok (tok Token.Record)
         else Error (Errors.UnexpectedToken { line = !line; token = '#' })
     | Some ' ' | Some '\r' | Some '\t' -> Ok None
     | Some '\n' -> Int.incr line; Ok None
