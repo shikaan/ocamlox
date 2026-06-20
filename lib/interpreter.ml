@@ -116,7 +116,7 @@ let rec execute environment locals statements =
     | StructCreate { name; fields } -> (
         let line = expr.line in
         interpret env name >>= function
-        | Value.Struct declared -> (
+        | Value.Struct { fields = sfields } -> (
             Control.traverse
               (fun (k, e) -> interpret env e >>= fun v -> Normal (k, v))
               fields
@@ -125,8 +125,9 @@ let rec execute environment locals statements =
             | `Duplicate_key _ -> Throw (Errors.InvalidRecord { line })
             | `Ok record ->
                 let sort = List.sort ~compare:String.compare in
-                if List.equal String.equal (sort declared)
-                     (sort (Hashtbl.keys record))
+                if
+                  List.equal String.equal (sort sfields)
+                    (sort (Hashtbl.keys record))
                 then Normal (Value.Record record)
                 else Throw (Errors.InvalidRecord { line }))
         | _ -> Throw (Errors.NotStruct { line }))
@@ -198,7 +199,7 @@ let rec execute environment locals statements =
     | Statement.Return (Some v) -> interpret env v >>= fun w -> Return w
     | Statement.Return None -> Return Value.Nil
     | Statement.Struct { name; fields } ->
-        let value = Value.Struct fields in
+        let value = Value.Struct { name; fields } in
         Environment.set env name value;
         Normal Value.Nil
   in
