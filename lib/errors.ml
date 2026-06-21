@@ -22,8 +22,10 @@ type t =
   | InvalidArity of { got : int; expected : int; line : int }
   | RecursiveInitialization of { line : int }
   | InvalidField of { line : int }
-  | InvalidRecord of { line : int }
-  | NotSubrecord of { line : int; record : string }
+  | DuplicateField of { line : int; field : string }
+  | MissingFields of { line : int; fields : string list }
+  | UnknownFields of { line : int; fields : string list }
+  | NotSubrecord of { line : int; record : string; fields : string list }
 
 let to_string e src =
   let get_srcline l =
@@ -35,6 +37,9 @@ let to_string e src =
      and category words are left bare. *)
   let located line message =
     Printf.sprintf "Error: %s at\n%2d | %s" message line (get_srcline line)
+  in
+  let quote_fields fields =
+    String.concat ~sep:", " (List.map fields ~f:(fun f -> "'" ^ f ^ "'"))
   in
   match e with
   | UnexpectedToken { line; token } ->
@@ -78,8 +83,10 @@ let to_string e src =
       located line
         (Printf.sprintf "cannot access a field of a %s; only records have fields"
            got)
-  | NotSubrecord { line; record } ->
-      located line (Printf.sprintf "not a subrecord of '%s'" record)
+  | NotSubrecord { line; record; fields } ->
+      located line
+        (Printf.sprintf "record '%s' has no field(s): %s" record
+           (quote_fields fields))
   | InvalidArity { got; expected; line } ->
       located line
         (Printf.sprintf "wrong number of arguments: expected %d, got %d"
@@ -87,4 +94,11 @@ let to_string e src =
   | RecursiveInitialization { line } ->
       located line "cannot read variable in its own initializer"
   | InvalidField { line } -> located line "invalid field declaration"
-  | InvalidRecord { line } -> located line "invalid record initialization"
+  | DuplicateField { line; field } ->
+      located line (Printf.sprintf "duplicate field '%s'" field)
+  | MissingFields { line; fields } ->
+      located line
+        (Printf.sprintf "missing field(s): %s" (quote_fields fields))
+  | UnknownFields { line; fields } ->
+      located line
+        (Printf.sprintf "unknown field(s): %s" (quote_fields fields))

@@ -257,13 +257,13 @@ let records =
              (Errors.NotStruct { line = 1; got = "number" }) );
          ( "missing a field is an error" >:: fun _ ->
            assert_error "struct Point { x, y } Point #{ x: 1 };"
-             (Errors.InvalidRecord { line = 1 }) );
+             (Errors.MissingFields { line = 1; fields = [ "y" ] }) );
          ( "extra field is an error" >:: fun _ ->
            assert_error "struct Point { x } Point #{ x: 1, y: 2 };"
-             (Errors.InvalidRecord { line = 1 }) );
+             (Errors.UnknownFields { line = 1; fields = [ "y" ] }) );
          ( "duplicate field is an error" >:: fun _ ->
            assert_error "struct Point { x, y } Point #{ x: 1, x: 2 };"
-             (Errors.InvalidRecord { line = 1 }) );
+             (Errors.DuplicateField { line = 1; field = "x" }) );
          ( "accessing a field of a non-record is an error" >:: fun _ ->
            assert_error "var x = 1; x.y;"
              (Errors.NotRecord { line = 1; got = "number" }) );
@@ -306,7 +306,8 @@ let record_update =
            assert_error
              "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; p with #{ \
               z: 1 };"
-             (Errors.NotSubrecord { line = 1; record = "p" }) );
+             (Errors.NotSubrecord { line = 1; record = "p"; fields = [ "z" ] })
+         );
          ( "updating a non-record is an error" >:: fun _ ->
            assert_error "var x = 1; x with #{ a: 1 };"
              (Errors.NotRecord { line = 1; got = "number" }) );

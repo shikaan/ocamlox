@@ -146,14 +146,21 @@ let rec execute environment lineage statements =
               fields
             >>= fun entries ->
             match Hashtbl.of_alist (module String) entries with
-            | `Duplicate_key _ -> Error (Errors.InvalidRecord { line })
+            | `Duplicate_key field -> Error (Errors.DuplicateField { line; field })
             | `Ok record ->
-                let sort = List.sort ~compare:String.compare in
-                if
-                  List.equal String.equal (sort sfields)
-                    (sort (Hashtbl.keys record))
-                then Ok (Value.Record record)
-                else Error (Errors.InvalidRecord { line }))
+                let expected = Set.of_list (module String) sfields in
+                let provided =
+                  Set.of_list (module String) (Hashtbl.keys record)
+                in
+                let unknown = Set.diff provided expected in
+                let missing = Set.diff expected provided in
+                if not (Set.is_empty unknown) then
+                  Error
+                    (Errors.UnknownFields { line; fields = Set.to_list unknown })
+                else if not (Set.is_empty missing) then
+                  Error
+                    (Errors.MissingFields { line; fields = Set.to_list missing })
+                else Ok (Value.Record record))
         | other ->
             Error (Errors.NotStruct { line; got = Value.type_name other }))
     | AccessRecord { record; field } -> (
@@ -177,10 +184,15 @@ let rec execute environment lineage statements =
             let record_keys =
               Set.of_list (module String) (Hashtbl.keys record_fields)
             in
-            if not (Set.is_subset update_keys ~of_:record_keys) then
+            let unknown = Set.diff update_keys record_keys in
+            if not (Set.is_empty unknown) then
               Error
                 (Errors.NotSubrecord
-                   { line; record = Expression.to_string from })
+                   {
+                     line;
+                     record = Expression.to_string from;
+                     fields = Set.to_list unknown;
+                   })
             else
               let merged = Hashtbl.copy record_fields in
               List.iter entries ~f:(fun (k, v) ->
