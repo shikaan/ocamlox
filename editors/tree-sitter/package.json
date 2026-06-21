@@ -1,0 +1,33 @@
+{
+  "name": "tree-sitter-lox",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for the ocamlox dialect of Lox",
+  "license": "MIT",
+  "keywords": [
+    "tree-sitter",
+    "parser",
+    "lox"
+  ],
+  "files": [
+    "grammar.js",
+    "queries/*",
+    "src/**"
+  ],
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test",
+    "parse": "tree-sitter parse"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.25.0"
+  },
+  "tree-sitter": [
+    {
+      "scope": "source.lox",
+      "file-types": [
+        "lox"
+      ],
+      "highlights": "queries/highlights.scm"
+    }
+  ]
+}

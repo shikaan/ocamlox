@@ -1,0 +1,165 @@
+==================
+Variable declaration
+==================
+
+var x = 1;
+print x;
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    value: (expression
+      (number)))
+  (print_statement
+    (expression
+      (identifier))))
+
+==================
+Struct, record literal and field access
+==================
+
+struct Point { x, y }
+var a = Point #{ x:1, y:2 };
+print a.x;
+a();
+
+---
+
+(source_file
+  (struct_declaration
+    name: (identifier)
+    field: (identifier)
+    field: (identifier))
+  (variable_declaration
+    name: (identifier)
+    value: (expression
+      (record_expression
+        type: (identifier)
+        body: (record_literal
+          (field_initializer
+            name: (identifier)
+            value: (number))
+          (field_initializer
+            name: (identifier)
+            value: (number))))))
+  (print_statement
+    (expression
+      (field_expression
+        object: (identifier)
+        field: (identifier))))
+  (expression_statement
+    (expression
+      (call_expression
+        function: (identifier)
+        arguments: (arguments)))))
+
+==================
+Blocks, conditions, for loops and ranges
+==================
+
+var a = 123;
+{
+  var c = 0;
+  for c < 1 {
+    c = c + 1;
+  }
+
+  for var d in 10..12 {
+    print d;
+  }
+
+  if a == 123 {
+    print a;
+  }
+}
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    value: (expression
+      (number)))
+  (block
+    (variable_declaration
+      name: (identifier)
+      value: (expression
+        (number)))
+    (for_statement
+      condition: (expression
+        (binary_expression
+          left: (identifier)
+          right: (number)))
+      body: (block
+        (expression_statement
+          (expression
+            (assignment_expression
+              left: (identifier)
+              right: (binary_expression
+                left: (identifier)
+                right: (number)))))))
+    (for_statement
+      variable: (identifier)
+      range: (expression
+        (binary_expression
+          left: (number)
+          right: (number)))
+      body: (block
+        (print_statement
+          (expression
+            (identifier)))))
+    (if_statement
+      condition: (expression
+        (binary_expression
+          left: (identifier)
+          right: (number)))
+      consequence: (block
+        (print_statement
+          (expression
+            (identifier)))))))
+
+==================
+Functions and comments
+==================
+
+// a function
+fn add(a, b) {
+  return a + b;
+}
+
+---
+
+(source_file
+  (comment)
+  (function_declaration
+    name: (identifier)
+    parameters: (parameters
+      (identifier)
+      (identifier))
+    body: (block
+      (return_statement
+        (expression
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
+
+==================
+Record update with `with`
+==================
+
+var b = a with #{ x: 3 };
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    value: (expression
+      (update_expression
+        record: (identifier)
+        body: (record_literal
+          (field_initializer
+            name: (identifier)
+            value: (number)))))))
