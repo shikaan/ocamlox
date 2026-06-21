@@ -1151,7 +1151,7 @@ let function_decl =
            assert_parse "fn f("
              (Error
                 (Errors.UnterminatedStatement
-                   { line = 1; got = "EOF"; expected = ") or ," })) );
+                   { line = 1; got = "EOF"; expected = "identifier" })) );
          ( "missing body brace" >:: fun _ ->
            assert_parse "fn f()"
              (Error

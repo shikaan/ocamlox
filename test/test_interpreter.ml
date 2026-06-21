@@ -212,7 +212,120 @@ let functions =
              (Value.Number 7.) );
        ]
 
+let structs =
+  "structs"
+  >::: [
+         ( "declaration returns nil" >:: fun _ ->
+           assert_values "struct Point { x, y }" Value.Nil );
+         ( "declaration binds a nominal struct value" >:: fun _ ->
+           assert_values "struct Point { x, y } Point;"
+             (Value.Struct { name = "Point"; fields = [ "x"; "y" ] }) );
+         ( "single-field struct" >:: fun _ ->
+           assert_values "struct Wrap { v } Wrap;"
+             (Value.Struct { name = "Wrap"; fields = [ "v" ] }) );
+         ( "declaration is scoped to its block" >:: fun _ ->
+           assert_error "{ struct Point { x } } Point;"
+             (Errors.UndefinedVariable { name = "Point"; line = 1 }) );
+       ]
+
+let records =
+  "records"
+  >::: [
+         ( "instantiate and access a field" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; p.x;"
+             (Value.Number 1.) );
+         ( "access the second field" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; p.y;"
+             (Value.Number 2.) );
+         ( "field values are evaluated expressions" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1 + 1, y: 2 * 3 }; p.y;"
+             (Value.Number 6.) );
+         ( "field order does not matter" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ y: 2, x: 1 }; p.x;"
+             (Value.Number 1.) );
+         ( "accessing an unknown field returns nil" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; p.z;"
+             Value.Nil );
+         ( "instantiating a non-struct is an error" >:: fun _ ->
+           assert_error "var x = 1; x #{ a: 1 };"
+             (Errors.NotStruct { line = 1 }) );
+         ( "missing a field is an error" >:: fun _ ->
+           assert_error "struct Point { x, y } Point #{ x: 1 };"
+             (Errors.InvalidRecord { line = 1 }) );
+         ( "extra field is an error" >:: fun _ ->
+           assert_error "struct Point { x } Point #{ x: 1, y: 2 };"
+             (Errors.InvalidRecord { line = 1 }) );
+         ( "duplicate field is an error" >:: fun _ ->
+           assert_error "struct Point { x, y } Point #{ x: 1, x: 2 };"
+             (Errors.InvalidRecord { line = 1 }) );
+         ( "accessing a field of a non-record is an error" >:: fun _ ->
+           assert_error "var x = 1; x.y;" (Errors.NotRecord { line = 1 }) );
+         ( "records nest and chain field access" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } struct Line { a, b } var p = Point #{ x: 1, \
+              y: 2 }; var l = Line #{ a: p, b: p }; l.a.x;"
+             (Value.Number 1.) );
+         ( "a record passes through a function unchanged" >:: fun _ ->
+           assert_values
+             "struct Wrap { v } fn id(r) { return r; } var w = Wrap #{ v: 5 }; \
+              id(w).v;"
+             (Value.Number 5.) );
+       ]
+
+let record_update =
+  "record update"
+  >::: [
+         ( "update a field" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \
+              with #{ x: 9 }; q.x;"
+             (Value.Number 9.) );
+         ( "update preserves untouched fields" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \
+              with #{ x: 9 }; q.y;"
+             (Value.Number 2.) );
+         ( "update multiple fields" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \
+              with #{ x: 9, y: 8 }; q.x;"
+             (Value.Number 9.) );
+         ( "update leaves the original unchanged" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \
+              with #{ x: 9 }; p.x;"
+             (Value.Number 1.) );
+         ( "updating with a non-subset key is an error" >:: fun _ ->
+           assert_error
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; p with #{ \
+              z: 1 };"
+             (Errors.NotSubrecord { line = 1; record = "p" }) );
+         ( "updating a non-record is an error" >:: fun _ ->
+           assert_error "var x = 1; x with #{ a: 1 };"
+             (Errors.NotRecord { line = 1 }) );
+         ( "an empty update yields an equivalent record" >:: fun _ ->
+           assert_values
+             "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \
+              with #{}; q.x;"
+             (Value.Number 1.) );
+       ]
+
 let () =
   run_test_tt_main
     (test_list
-       [ variables; assignment; blocks; if_statement; logical; functions ])
+       [
+         variables;
+         assignment;
+         blocks;
+         if_statement;
+         logical;
+         functions;
+         structs;
+         records;
+         record_update;
+       ])
