@@ -18,7 +18,7 @@ let parse tokens =
 
   let invalid_declaration got expected line =
     let got = Token.to_string got in
-    Error (InvalidExpression { line; got; expected })
+    Error (InvalidDeclaration { line; got; expected })
   in
 
   let unterminated_statement got expected line =

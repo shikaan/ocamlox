@@ -778,7 +778,7 @@ let var_decl =
          ( "missing identifier" >:: fun _ ->
            assert_parse "var 1;"
              (Error
-                (Errors.InvalidExpression
+                (Errors.InvalidDeclaration
                    { line = 1; got = "1."; expected = "identifier" })) );
          ( "missing semicolon" >:: fun _ ->
            assert_parse "var x = 1"
@@ -1140,7 +1140,7 @@ let function_decl =
          ( "missing function name" >:: fun _ ->
            assert_parse "fn() {}"
              (Error
-                (Errors.InvalidExpression
+                (Errors.InvalidDeclaration
                    { line = 1; got = "("; expected = "identifier" })) );
          ( "missing opening paren" >:: fun _ ->
            assert_parse "fn f {}"
