@@ -7,7 +7,7 @@ let rec execute environment lineage statements =
     match Lineage.get_by_expression lineage expression with
     | None -> Error (Errors.UndefinedVariable { name; line = expression.line })
     | Some distance ->
-        Environment.get_at environment name distance expression.line
+        Environment.get_at environment name distance expression.line |> of_result
   in
 
   let rec interpret (env : Environment.t) (expr : Expression.t) =
@@ -16,34 +16,34 @@ let rec execute environment lineage statements =
       match operator with
       | UnaryOperator.Bang ->
           let banged = not (Value.is_truthy right') in
-          Normal (Value.Boolean banged)
+          Ok (Value.Boolean banged)
       | UnaryOperator.Minus -> (
           match right' with
-          | Value.Number n -> Normal (Value.Number (-.n))
-          | _ -> Throw (Errors.UnexpectedType { operator = "-"; line }))
+          | Value.Number n -> Ok (Value.Number (-.n))
+          | _ -> Error (Errors.UnexpectedType { operator = "-"; line }))
     in
 
     let binary operator left right line =
       let cmp a b fn operator =
         Value.(
           match (a, b) with
-          | Number a, Number b -> Normal (Boolean (fn a b))
-          | _ -> Throw (Errors.UnexpectedType { operator; line }))
+          | Number a, Number b -> Ok (Boolean (fn a b))
+          | _ -> Error (Errors.UnexpectedType { operator; line }))
       in
       let math a b fn operator =
         Value.(
           match (a, b) with
-          | Number a, Number b -> Normal (Number (fn a b))
-          | _ -> Throw (Errors.UnexpectedType { operator; line }))
+          | Number a, Number b -> Ok (Number (fn a b))
+          | _ -> Error (Errors.UnexpectedType { operator; line }))
       in
       interpret env left >>= fun left' ->
       interpret env right >>= fun right' ->
       match operator with
       | BinaryOperator.EqualEqual ->
-          Normal (Value.Boolean (Value.equal left' right'))
+          Ok (Value.Boolean (Value.equal left' right'))
       | BinaryOperator.BangEqual ->
-          Normal (Value.Boolean (not (Value.equal left' right')))
-      | BinaryOperator.Comma -> Normal right'
+          Ok (Value.Boolean (not (Value.equal left' right')))
+      | BinaryOperator.Comma -> Ok right'
       | BinaryOperator.Greater -> cmp left' right' Float.( > ) ">"
       | BinaryOperator.GreaterEqual -> cmp left' right' Float.( >= ) ">="
       | BinaryOperator.Less -> cmp left' right' Float.( < ) "<"
@@ -51,9 +51,9 @@ let rec execute environment lineage statements =
       | BinaryOperator.Plus -> (
           Value.(
             match (left', right') with
-            | Number a, Number b -> Normal (Number (a +. b))
-            | String a, String b -> Normal (String (a ^ b))
-            | _ -> Throw (Errors.UnexpectedType { operator = "+"; line })))
+            | Number a, Number b -> Ok (Number (a +. b))
+            | String a, String b -> Ok (String (a ^ b))
+            | _ -> Error (Errors.UnexpectedType { operator = "+"; line })))
       | BinaryOperator.Minus -> math left' right' Float.( - ) "-"
       | BinaryOperator.Star -> math left' right' Float.( * ) "*"
       | BinaryOperator.Slash -> math left' right' Float.( / ) "/"
@@ -61,8 +61,8 @@ let rec execute environment lineage statements =
           let operator = BinaryOperator.to_string BinaryOperator.Range in
           Value.(
             match (left', right') with
-            | Number a, Number b -> Normal (Range (a, b))
-            | _ -> Throw (Errors.UnexpectedType { operator; line })))
+            | Number a, Number b -> Ok (Range (a, b))
+            | _ -> Error (Errors.UnexpectedType { operator; line })))
     in
 
     let ternary left mid right =
@@ -74,12 +74,12 @@ let rec execute environment lineage statements =
       interpret env left >>= fun left' ->
       match operator with
       | LogicalOperator.And when not (Value.is_truthy left') ->
-          Normal (Value.Boolean false)
+          Ok (Value.Boolean false)
       | LogicalOperator.Or when Value.is_truthy left' ->
-          Normal (Value.Boolean true)
+          Ok (Value.Boolean true)
       | _ ->
           interpret env right >>= fun right' ->
-          Normal (Value.Boolean (Value.is_truthy right'))
+          Ok (Value.Boolean (Value.is_truthy right'))
     in
 
     let assignment env name value =
@@ -87,18 +87,18 @@ let rec execute environment lineage statements =
       (match Lineage.get_by_expression lineage expr with
         | None -> Error (Errors.UndefinedVariable { name; line = value.line })
         | Some distance ->
-            Environment.assign_at env name value' distance value.line)
-      |> of_result
-      >>= fun _ -> Normal value'
+            Environment.assign_at env name value' distance value.line
+            |> of_result)
+      >>= fun _ -> Ok value'
     in
 
     match expr.node with
-    | Literal { value } -> Normal (Value.of_literal value)
+    | Literal { value } -> Ok (Value.of_literal value)
     | Grouping { expr } -> interpret env expr
     | Unary { operator; right } -> unary operator right expr.line
     | Ternary { left; mid; right } -> ternary left mid right
     | Assignment { name; value } -> assignment env name value
-    | Variable { name } -> lookup env name expr |> Control.of_result
+    | Variable { name } -> lookup env name expr
     | Binary { operator; left; right } -> binary operator left right expr.line
     | Logical { operator; left; right } -> logical operator left right expr.line
     | Call { callee; args } -> (
@@ -107,42 +107,42 @@ let rec execute environment lineage statements =
         | Value.Function { arity; fn } ->
             let nargs = List.length args in
             if nargs <> arity then
-              Throw
+              Error
                 (Errors.InvalidArity { expected = arity; got = nargs; line })
             else
               Control.traverse (interpret env) args
               >>= fn |> Control.handle_return
-        | _ -> Throw (Errors.NotCallable { line }))
+        | _ -> Error (Errors.NotCallable { line }))
     | CreateRecord { name; fields } -> (
         let line = expr.line in
         interpret env name >>= function
         | Value.Struct { fields = sfields } -> (
             Control.traverse
-              (fun (k, e) -> interpret env e >>= fun v -> Normal (k, v))
+              (fun (k, e) -> interpret env e >>= fun v -> Ok (k, v))
               fields
             >>= fun entries ->
             match Hashtbl.of_alist (module String) entries with
-            | `Duplicate_key _ -> Throw (Errors.InvalidRecord { line })
+            | `Duplicate_key _ -> Error (Errors.InvalidRecord { line })
             | `Ok record ->
                 let sort = List.sort ~compare:String.compare in
                 if
                   List.equal String.equal (sort sfields)
                     (sort (Hashtbl.keys record))
-                then Normal (Value.Record record)
-                else Throw (Errors.InvalidRecord { line }))
-        | _ -> Throw (Errors.NotStruct { line }))
+                then Ok (Value.Record record)
+                else Error (Errors.InvalidRecord { line }))
+        | _ -> Error (Errors.NotStruct { line }))
     | AccessRecord { record; field } -> (
         let line = expr.line in
         interpret env record >>= function
         | Value.Record fields ->
-            Normal (Option.value (Hashtbl.find fields field) ~default:Value.Nil)
-        | _ -> Throw (Errors.NotRecord { line }))
+            Ok (Option.value (Hashtbl.find fields field) ~default:Value.Nil)
+        | _ -> Error (Errors.NotRecord { line }))
     | UpdateRecord { from; fields } -> (
         let line = expr.line in
         interpret env from >>= function
         | Value.Record record_fields ->
             Control.traverse
-              (fun (k, e) -> interpret env e >>= fun v -> Normal (k, v))
+              (fun (k, e) -> interpret env e >>= fun v -> Ok (k, v))
               fields
             >>= fun entries ->
             let update_keys =
@@ -152,46 +152,46 @@ let rec execute environment lineage statements =
               Set.of_list (module String) (Hashtbl.keys record_fields)
             in
             if not (Set.is_subset update_keys ~of_:record_keys) then
-              Throw
+              Error
                 (Errors.NotSubrecord
                    { line; record = Expression.to_string from })
             else
               let merged = Hashtbl.copy record_fields in
               List.iter entries ~f:(fun (k, v) ->
                   Hashtbl.set merged ~key:k ~data:v);
-              Normal (Value.Record merged)
-        | _ -> Throw (Errors.NotRecord { line }))
+              Ok (Value.Record merged)
+        | _ -> Error (Errors.NotRecord { line }))
   in
   let rec execute_one env = function
     | Statement.Print expr ->
         interpret env expr >>= fun value ->
         Stdlib.print_endline (Value.to_string value);
-        Normal Value.Nil
+        Ok Value.Nil
     | Statement.Expression expr -> interpret env expr
     | Statement.Var { name; value } ->
         interpret env value >>= fun value' ->
         Environment.set env name value';
-        Normal Value.Nil
+        Ok Value.Nil
     | Statement.Block statements' ->
         let inner = Environment.create ~parent:env () in
-        execute inner lineage statements' >>= fun _ -> Normal Value.Nil
+        execute inner lineage statements' >>= fun _ -> Ok Value.Nil
     | Statement.If { condition; then_branch; else_branch } -> (
         let inner = Environment.create ~parent:env () in
         interpret inner condition >>= fun cond ->
         if Value.is_truthy cond then
-          execute inner lineage then_branch >>= fun _ -> Normal Value.Nil
+          execute inner lineage then_branch >>= fun _ -> Ok Value.Nil
         else
           match else_branch with
           | Some statement ->
-              execute inner lineage statement >>= fun _ -> Normal Value.Nil
-          | None -> Normal Value.Nil)
+              execute inner lineage statement >>= fun _ -> Ok Value.Nil
+          | None -> Ok Value.Nil)
     | Statement.For { condition; body } ->
         let inner = Environment.create ~parent:env () in
         let rec loop () =
           interpret inner condition >>= fun cond ->
           if Value.is_truthy cond then
             execute inner lineage body >>= fun _ -> loop ()
-          else Normal Value.Nil
+          else Ok Value.Nil
         in
         loop ()
     | Statement.ForRange { var; range; body } -> (
@@ -204,7 +204,7 @@ let rec execute environment lineage statements =
               if Float.(a <= b) then Float.(i <= b) else Float.(i >= b)
             in
             let rec loop i =
-              if not (continue i) then Normal Value.Nil
+              if not (continue i) then Ok Value.Nil
               else begin
                 Environment.set inner var (Value.Number i);
                 execute inner lineage body >>= fun _ -> loop Float.(i + step)
@@ -212,7 +212,7 @@ let rec execute environment lineage statements =
             in
             loop a
         | None ->
-            Throw (Errors.UnexpectedType { operator = ".."; line = range.line })
+            Error (Errors.UnexpectedType { operator = ".."; line = range.line })
         )
     | Statement.Function { name; params; body } ->
         let fn =
@@ -225,12 +225,12 @@ let rec execute environment lineage statements =
         in
         let value = Value.Function { arity = List.length params; fn } in
         Environment.set env name value;
-        Normal Value.Nil
+        Ok Value.Nil
     | Statement.Return (Some v) -> interpret env v >>= fun w -> Return w
     | Statement.Return None -> Return Value.Nil
     | Statement.Struct { name; fields } ->
         let value = Value.Struct { name; fields } in
         Environment.set env name value;
-        Normal Value.Nil
+        Ok Value.Nil
   in
   Control.iter_last Value.Nil (execute_one environment) statements
