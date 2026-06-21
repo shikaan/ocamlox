@@ -94,6 +94,14 @@ let parse tokens =
             Int.incr pos;
             list field Token.RightBrace >>= fun fields ->
             Ok (Located.create (CreateRecord { name = last; fields }) line)
+        | { node = Token.With; line } -> (
+            Int.incr pos;
+            match peek_exn () with
+            | { node = Token.Record } ->
+                Int.incr pos;
+                list field Token.RightBrace >>= fun fields ->
+                Ok (Located.create (UpdateRecord { from = last; fields }) line)
+            | { node = k; line } -> invalid_expression k "#{" line)
         | { node = Token.Dot; line } -> (
             Int.incr pos;
             match peek_exn () with

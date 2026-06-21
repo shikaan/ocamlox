@@ -136,7 +136,31 @@ let rec execute environment lineage statements =
         interpret env record >>= function
         | Value.Record fields ->
             Normal (Option.value (Hashtbl.find fields field) ~default:Value.Nil)
-        | _ -> Throw (Errors.NotStruct { line }))
+        | _ -> Throw (Errors.NotRecord { line }))
+    | UpdateRecord { from; fields } -> (
+        let line = expr.line in
+        interpret env from >>= function
+        | Value.Record record_fields ->
+            Control.traverse
+              (fun (k, e) -> interpret env e >>= fun v -> Normal (k, v))
+              fields
+            >>= fun entries ->
+            let update_keys =
+              Set.of_list (module String) (List.map entries ~f:fst)
+            in
+            let record_keys =
+              Set.of_list (module String) (Hashtbl.keys record_fields)
+            in
+            if not (Set.is_subset update_keys ~of_:record_keys) then
+              Throw
+                (Errors.NotSubrecord
+                   { line; record = Expression.to_string from })
+            else
+              let merged = Hashtbl.copy record_fields in
+              List.iter entries ~f:(fun (k, v) ->
+                  Hashtbl.set merged ~key:k ~data:v);
+              Normal (Value.Record merged)
+        | _ -> Throw (Errors.NotRecord { line }))
   in
   let rec execute_one env = function
     | Statement.Print expr ->

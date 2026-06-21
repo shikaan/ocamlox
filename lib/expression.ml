@@ -106,6 +106,7 @@ and expr =
   | Logical of { left : t; operator : LogicalOperator.t; right : t }
   | Call of { callee : t; args : t list }
   | CreateRecord of { name : t; fields : (string * t) list }
+  | UpdateRecord of { from : t; fields : (string * t) list }
   | AccessRecord of { record : t; field : string }
 
 let rec to_string { Located.node; _ } =
@@ -136,3 +137,7 @@ let rec to_string { Located.node; _ } =
         (List.map fields ~f:(fun (k, v) -> k ^ ": " ^ to_string v)
         |> String.concat ~sep:", ")
   | AccessRecord { field } -> Printf.sprintf ".%s" field
+  | UpdateRecord { from; fields } ->
+      Printf.sprintf "%s with #{ %s }" (to_string from)
+        (List.map fields ~f:(fun (k, v) -> k ^ ": " ^ to_string v)
+        |> String.concat ~sep:", ")

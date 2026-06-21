@@ -18,6 +18,7 @@ type t =
   | RecursiveInitialization of { line : int }
   | InvalidField of { line : int }
   | InvalidRecord of { line : int }
+  | NotSubrecord of { line : int; record : string }
 
 let to_string e src =
   let noline = "..." in
@@ -65,6 +66,9 @@ let to_string e src =
       Printf.sprintf
         "Attempting to access field of a non-record value at\n%2d | %s" line
         (get_srcline line)
+  | NotSubrecord { line; record } ->
+      Printf.sprintf "Provided record is not a subrecord of %s at\n%2d | %s"
+        record line (get_srcline line)
   | InvalidArity { got; expected; line } ->
       Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
         expected line (get_srcline line)

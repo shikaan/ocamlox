@@ -49,7 +49,8 @@ let resolve stmts lineage scopes =
       | { node = Expression.Ternary { left; mid; right } } ->
           expression left >>= fun _ ->
           expression mid >>= fun _ -> expression right
-      | { node = Expression.CreateRecord { name; fields }; line } ->
+      | { node = Expression.CreateRecord { name; fields }; line }
+      | { node = Expression.UpdateRecord { from = name; fields }; line } ->
           expression name >>= fun _ ->
           List.fold_result fields ~init:() ~f:(fun _ (_, a) -> expression a))
   in
