@@ -201,7 +201,8 @@ let functions =
            assert_error "fn f(a, b) {} f(1);"
              (Errors.InvalidArity { expected = 2; got = 1; line = 1 }) );
          ( "calling a non-callable" >:: fun _ ->
-           assert_error "1();" (Errors.NotCallable { line = 1 }) );
+           assert_error "1();" (Errors.NotCallable { line = 1; got = "number" })
+         );
          ( "recursive function" >:: fun _ ->
            assert_values
              "fn fact(n) { if n <= 1 { return 1; } return n * fact(n - 1); } \
@@ -253,7 +254,7 @@ let records =
              Value.Nil );
          ( "instantiating a non-struct is an error" >:: fun _ ->
            assert_error "var x = 1; x #{ a: 1 };"
-             (Errors.NotStruct { line = 1 }) );
+             (Errors.NotStruct { line = 1; got = "number" }) );
          ( "missing a field is an error" >:: fun _ ->
            assert_error "struct Point { x, y } Point #{ x: 1 };"
              (Errors.InvalidRecord { line = 1 }) );
@@ -264,7 +265,8 @@ let records =
            assert_error "struct Point { x, y } Point #{ x: 1, x: 2 };"
              (Errors.InvalidRecord { line = 1 }) );
          ( "accessing a field of a non-record is an error" >:: fun _ ->
-           assert_error "var x = 1; x.y;" (Errors.NotRecord { line = 1 }) );
+           assert_error "var x = 1; x.y;"
+             (Errors.NotRecord { line = 1; got = "number" }) );
          ( "records nest and chain field access" >:: fun _ ->
            assert_values
              "struct Point { x, y } struct Line { a, b } var p = Point #{ x: 1, \
@@ -307,7 +309,7 @@ let record_update =
              (Errors.NotSubrecord { line = 1; record = "p" }) );
          ( "updating a non-record is an error" >:: fun _ ->
            assert_error "var x = 1; x with #{ a: 1 };"
-             (Errors.NotRecord { line = 1 }) );
+             (Errors.NotRecord { line = 1; got = "number" }) );
          ( "an empty update yields an equivalent record" >:: fun _ ->
            assert_values
              "struct Point { x, y } var p = Point #{ x: 1, y: 2 }; var q = p \

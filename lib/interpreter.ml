@@ -20,21 +20,36 @@ let rec execute environment lineage statements =
       | UnaryOperator.Minus -> (
           match right' with
           | Value.Number n -> Ok (Value.Number (-.n))
-          | _ -> Error (Errors.UnexpectedType { operator = "-"; line }))
+          | _ ->
+              Error
+                (Errors.UnexpectedType
+                   {
+                     operator = "-";
+                     expected = "a number";
+                     got = Value.type_name right';
+                     line;
+                   }))
     in
 
     let binary operator left right line =
+      let unexpected_number operator a b =
+        let got =
+          match a with Value.Number _ -> b | _ -> a
+        in
+        Errors.UnexpectedType
+          { operator; expected = "a number"; got = Value.type_name got; line }
+      in
       let cmp a b fn operator =
         Value.(
           match (a, b) with
           | Number a, Number b -> Ok (Boolean (fn a b))
-          | _ -> Error (Errors.UnexpectedType { operator; line }))
+          | _ -> Error (unexpected_number operator a b))
       in
       let math a b fn operator =
         Value.(
           match (a, b) with
           | Number a, Number b -> Ok (Number (fn a b))
-          | _ -> Error (Errors.UnexpectedType { operator; line }))
+          | _ -> Error (unexpected_number operator a b))
       in
       interpret env left >>= fun left' ->
       interpret env right >>= fun right' ->
@@ -53,7 +68,15 @@ let rec execute environment lineage statements =
             match (left', right') with
             | Number a, Number b -> Ok (Number (a +. b))
             | String a, String b -> Ok (String (a ^ b))
-            | _ -> Error (Errors.UnexpectedType { operator = "+"; line })))
+            | _ ->
+                Error
+                  (Errors.UnexpectedType
+                     {
+                       operator = "+";
+                       expected = "two numbers or two strings";
+                       got = type_name left' ^ " and " ^ type_name right';
+                       line;
+                     })))
       | BinaryOperator.Minus -> math left' right' Float.( - ) "-"
       | BinaryOperator.Star -> math left' right' Float.( * ) "*"
       | BinaryOperator.Slash -> math left' right' Float.( / ) "/"
@@ -62,7 +85,7 @@ let rec execute environment lineage statements =
           Value.(
             match (left', right') with
             | Number a, Number b -> Ok (Range (a, b))
-            | _ -> Error (Errors.UnexpectedType { operator; line })))
+            | _ -> Error (unexpected_number operator left' right')))
     in
 
     let ternary left mid right =
@@ -112,7 +135,8 @@ let rec execute environment lineage statements =
             else
               Control.traverse (interpret env) args
               >>= fn |> Control.handle_return
-        | _ -> Error (Errors.NotCallable { line }))
+        | other ->
+            Error (Errors.NotCallable { line; got = Value.type_name other }))
     | CreateRecord { name; fields } -> (
         let line = expr.line in
         interpret env name >>= function
@@ -130,13 +154,15 @@ let rec execute environment lineage statements =
                     (sort (Hashtbl.keys record))
                 then Ok (Value.Record record)
                 else Error (Errors.InvalidRecord { line }))
-        | _ -> Error (Errors.NotStruct { line }))
+        | other ->
+            Error (Errors.NotStruct { line; got = Value.type_name other }))
     | AccessRecord { record; field } -> (
         let line = expr.line in
         interpret env record >>= function
         | Value.Record fields ->
             Ok (Option.value (Hashtbl.find fields field) ~default:Value.Nil)
-        | _ -> Error (Errors.NotRecord { line }))
+        | other ->
+            Error (Errors.NotRecord { line; got = Value.type_name other }))
     | UpdateRecord { from; fields } -> (
         let line = expr.line in
         interpret env from >>= function
@@ -160,7 +186,8 @@ let rec execute environment lineage statements =
               List.iter entries ~f:(fun (k, v) ->
                   Hashtbl.set merged ~key:k ~data:v);
               Ok (Value.Record merged)
-        | _ -> Error (Errors.NotRecord { line }))
+        | other ->
+            Error (Errors.NotRecord { line; got = Value.type_name other }))
   in
   let rec execute_one env = function
     | Statement.Print expr ->
@@ -212,8 +239,14 @@ let rec execute environment lineage statements =
             in
             loop a
         | None ->
-            Error (Errors.UnexpectedType { operator = ".."; line = range.line })
-        )
+            Error
+              (Errors.UnexpectedType
+                 {
+                   operator = "..";
+                   expected = "a number or range";
+                   got = Value.type_name value;
+                   line = range.line;
+                 }))
     | Statement.Function { name; params; body } ->
         let fn =
          fun args ->

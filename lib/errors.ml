@@ -7,13 +7,18 @@ type t =
   | UnterminatedStatement of { line : int; got : string; expected : string }
   | InvalidExpression of { line : int; got : string; expected : string }
   | InvalidDeclaration of { line : int; got : string; expected : string }
-  | UnexpectedType of { line : int; operator : string }
+  | UnexpectedType of {
+      line : int;
+      operator : string;
+      got : string;
+      expected : string;
+    }
   | UndefinedVariable of { line : int; name : string }
   | InvalidAssignment of { line : int }
   | TooManyArguments of { line : int; max : int }
-  | NotCallable of { line : int }
-  | NotStruct of { line : int }
-  | NotRecord of { line : int }
+  | NotCallable of { line : int; got : string }
+  | NotStruct of { line : int; got : string }
+  | NotRecord of { line : int; got : string }
   | InvalidArity of { got : int; expected : int; line : int }
   | RecursiveInitialization of { line : int }
   | InvalidField of { line : int }
@@ -21,6 +26,8 @@ type t =
   | NotSubrecord of { line : int; record : string }
 
 let to_string e src =
+  "Error: "
+  ^
   let noline = "..." in
   let get_srcline l =
     let line_opt = List.nth (String.split_lines src) (l - 1) in
@@ -45,9 +52,9 @@ let to_string e src =
   | InvalidDeclaration { line; got; expected } ->
       Printf.sprintf "Invalid declaration: got %s, expected %s at\n%2d | %s" got
         expected line (get_srcline line)
-  | UnexpectedType { operator; line } ->
-      Printf.sprintf "Unexpected type for operator %s at\n%2d | %s" operator
-        line (get_srcline line)
+  | UnexpectedType { operator; got; expected; line } ->
+      Printf.sprintf "operator '%s' expects %s, got %s at\n%2d | %s" operator
+        expected got line (get_srcline line)
   | UndefinedVariable { name; line } ->
       Printf.sprintf "Undefined variable %s at\n%2d | %s" name line
         (get_srcline line)
@@ -56,16 +63,19 @@ let to_string e src =
   | TooManyArguments { line; max } ->
       Printf.sprintf "Calls cannot have more than %d arguments at\n%2d | %s" max
         line (get_srcline line)
-  | NotCallable { line } ->
-      Printf.sprintf "Attempting to call a non-callable value at\n%2d | %s" line
-        (get_srcline line)
-  | NotStruct { line } ->
-      Printf.sprintf "Attempting to instantiate a non-struct value at\n%2d | %s"
-        line (get_srcline line)
-  | NotRecord { line } ->
+  | NotCallable { line; got } ->
       Printf.sprintf
-        "Attempting to access field of a non-record value at\n%2d | %s" line
+        "cannot call a %s; only functions are callable at\n%2d | %s" got line
         (get_srcline line)
+  | NotStruct { line; got } ->
+      Printf.sprintf
+        "cannot instantiate a %s; only a struct type precedes '#{…}' at\n\
+         %2d | %s"
+        got line (get_srcline line)
+  | NotRecord { line; got } ->
+      Printf.sprintf
+        "cannot access a field of a %s; only records have fields at\n%2d | %s"
+        got line (get_srcline line)
   | NotSubrecord { line; record } ->
       Printf.sprintf "Provided record is not a subrecord of %s at\n%2d | %s"
         record line (get_srcline line)

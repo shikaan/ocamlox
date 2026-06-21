@@ -17,6 +17,16 @@ let of_literal = function
   | Expression.Literal.False -> Boolean false
   | Expression.Literal.Nil -> Nil
 
+let type_name = function
+  | Nil -> "nil"
+  | Boolean _ -> "boolean"
+  | Number _ -> "number"
+  | String _ -> "string"
+  | Range _ -> "range"
+  | Function _ -> "function"
+  | Struct _ -> "struct"
+  | Record _ -> "record"
+
 let rec to_string = function
   | Nil -> "nil"
   | Boolean t -> Bool.to_string t
