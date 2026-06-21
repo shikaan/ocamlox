@@ -26,68 +26,65 @@ type t =
   | NotSubrecord of { line : int; record : string }
 
 let to_string e src =
-  "Error: "
-  ^
-  let noline = "..." in
   let get_srcline l =
     let line_opt = List.nth (String.split_lines src) (l - 1) in
-    Option.value line_opt ~default:noline
+    Option.value line_opt ~default:"..."
+  in
+  (* Every message follows the same shape: a lowercase description, then the
+     location. Concrete source lexemes are wrapped in single quotes; type names
+     and category words are left bare. *)
+  let located line message =
+    Printf.sprintf "Error: %s at\n%2d | %s" message line (get_srcline line)
   in
   match e with
   | UnexpectedToken { line; token } ->
-      Printf.sprintf "Unexpected character %c at\n%2d | %s" token line
-        (get_srcline line)
+      located line (Printf.sprintf "unexpected character '%c'" token)
   | UnterminatedString { line; partial } ->
-      Printf.sprintf "Unterminated string %s at\n%2d | %s" partial line
-        (get_srcline line)
+      located line (Printf.sprintf "unterminated string '%s'" partial)
   | InvalidNumber { line; partial } ->
-      Printf.sprintf "Invalid number %s at\n%2d | %s" partial line
-        (get_srcline line)
-  | UnterminatedStatement { line; expected } ->
-      Printf.sprintf "Unterminated statement: expected %s at\n%2d | %s" expected
-        line (get_srcline line)
+      located line (Printf.sprintf "invalid number '%s'" partial)
+  | UnterminatedStatement { line; got; expected } ->
+      located line
+        (Printf.sprintf "unterminated statement: expected '%s', got '%s'"
+           expected got)
   | InvalidExpression { line; got; expected } ->
-      Printf.sprintf "Invalid expression: got %s, expected %s at\n%2d | %s" got
-        expected line (get_srcline line)
+      located line
+        (Printf.sprintf "invalid expression: expected '%s', got '%s'" expected
+           got)
   | InvalidDeclaration { line; got; expected } ->
-      Printf.sprintf "Invalid declaration: got %s, expected %s at\n%2d | %s" got
-        expected line (get_srcline line)
+      located line
+        (Printf.sprintf "invalid declaration: expected '%s', got '%s'" expected
+           got)
   | UnexpectedType { operator; got; expected; line } ->
-      Printf.sprintf "operator '%s' expects %s, got %s at\n%2d | %s" operator
-        expected got line (get_srcline line)
+      located line
+        (Printf.sprintf "operator '%s': expected %s, got %s" operator expected
+           got)
   | UndefinedVariable { name; line } ->
-      Printf.sprintf "Undefined variable %s at\n%2d | %s" name line
-        (get_srcline line)
+      located line (Printf.sprintf "undefined variable '%s'" name)
   | InvalidAssignment { line } ->
-      Printf.sprintf "Invalid assignent at\n%2d | %s" line (get_srcline line)
+      located line
+        "invalid assignment target; the left side of '=' must be a variable"
   | TooManyArguments { line; max } ->
-      Printf.sprintf "Calls cannot have more than %d arguments at\n%2d | %s" max
-        line (get_srcline line)
+      located line
+        (Printf.sprintf "too many arguments; a call may have at most %d" max)
   | NotCallable { line; got } ->
-      Printf.sprintf
-        "cannot call a %s; only functions are callable at\n%2d | %s" got line
-        (get_srcline line)
+      located line
+        (Printf.sprintf "cannot call a %s; only functions are callable" got)
   | NotStruct { line; got } ->
-      Printf.sprintf
-        "cannot instantiate a %s; only a struct type precedes '#{…}' at\n\
-         %2d | %s"
-        got line (get_srcline line)
+      located line
+        (Printf.sprintf
+           "cannot instantiate a %s; only a struct type precedes '#{…}'" got)
   | NotRecord { line; got } ->
-      Printf.sprintf
-        "cannot access a field of a %s; only records have fields at\n%2d | %s"
-        got line (get_srcline line)
+      located line
+        (Printf.sprintf "cannot access a field of a %s; only records have fields"
+           got)
   | NotSubrecord { line; record } ->
-      Printf.sprintf "Provided record is not a subrecord of %s at\n%2d | %s"
-        record line (get_srcline line)
+      located line (Printf.sprintf "not a subrecord of '%s'" record)
   | InvalidArity { got; expected; line } ->
-      Printf.sprintf "Unexpected arity: got %d expected %d at\n%2d | %s" got
-        expected line (get_srcline line)
+      located line
+        (Printf.sprintf "wrong number of arguments: expected %d, got %d"
+           expected got)
   | RecursiveInitialization { line } ->
-      Printf.sprintf "Cannot read variable in its own initializer\n%2d | %s"
-        line (get_srcline line)
-  | InvalidField { line } ->
-      Printf.sprintf "Invalid field declaration at\n%2d | %s" line
-        (get_srcline line)
-  | InvalidRecord { line } ->
-      Printf.sprintf "Invalid record initialization at\n%2d | %s" line
-        (get_srcline line)
+      located line "cannot read variable in its own initializer"
+  | InvalidField { line } -> located line "invalid field declaration"
+  | InvalidRecord { line } -> located line "invalid record initialization"

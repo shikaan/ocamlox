@@ -30,7 +30,7 @@ let repl () =
         ignore (LNoise.history_add line);
         let response =
           match Runtime.run runtime line with
-          | Error e -> "Error: " ^ Errors.to_string e line
+          | Error e -> Errors.to_string e line
           | Ok value -> "~> " ^ Value.to_string value
         in
         Stdio.print_endline response
