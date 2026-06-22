@@ -7,12 +7,13 @@ let create ?parent () : t = { this = Hashtbl.create (module String); parent }
 let set (env : t) name value = Hashtbl.set env.this ~key:name ~data:value
 
 let to_string (env : t) =
-  let ss l =
+  let to_sting_one l =
     Hashtbl.fold ~init:"" l ~f:(fun ~key ~data acc ->
         acc ^ " - " ^ key ^ ": " ^ Value.to_string data ^ "\n")
   in
   let rec loop e =
-    ss e.this ^ "---\n" ^ match e.parent with None -> "" | Some s -> loop s
+    to_sting_one e.this ^ "---\n"
+    ^ match e.parent with None -> "" | Some s -> loop s
   in
   loop env
 

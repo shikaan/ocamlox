@@ -101,4 +101,7 @@ let resolve stmts lineage scopes =
     Ok (define name)
   in
 
+  let builtin name = declare name; define name in
+
+  builtin "clock";
   statements stmts >>= fun _ -> Ok ()
